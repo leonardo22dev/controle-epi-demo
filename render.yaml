@@ -1,0 +1,31 @@
+# Blueprint do Render. O painel lê este arquivo e provisiona o serviço sozinho.
+#
+# O disco do plano free é descartável: o SQLite some a cada restart ou deploy.
+# Isso aqui é proposital, não um defeito — o semear_demo.py roda no start e
+# repovoa tudo, então a demonstração volta ao estado inicial sozinha e nada
+# que um visitante digitar fica guardado.
+services:
+  - type: web
+    name: controle-epi-demo
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python semear_demo.py && gunicorn --bind 0.0.0.0:$PORT --workers 1 --timeout 120 wsgi:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_PATH
+        value: demo.db
+      - key: FLASK_DEBUG
+        value: "0"
+      # Não há leitor biométrico do outro lado de uma demonstração na internet.
+      # Em "pin", todo mundo confirma o recebimento digitando o PIN.
+      - key: CONFIRMACAO_ENTREGA
+        value: pin
+      # Backup de um banco que é reescrito a cada boot não serve pra nada.
+      - key: BACKUP_AUTOMATICO_ATIVO
+        value: "0"
+      - key: LOG_LEVEL
+        value: INFO

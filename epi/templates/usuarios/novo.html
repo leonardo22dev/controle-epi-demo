@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Novo usuário{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <h2 style="margin-top:0;">Novo usuário</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="field">
+        <label for="login">Login</label>
+        <input type="text" id="login" name="login" value="{{ login }}" required autofocus>
+      </div>
+      <div class="field">
+        <label for="senha">Senha</label>
+        <input type="password" id="senha" name="senha" required>
+      </div>
+    </div>
+
+    <p style="margin-top:14px;">
+      <label>
+        <input type="checkbox" name="is_admin" {% if is_admin_atual %}checked{% endif %}>
+        É administrador (acesso total, ignora a grade abaixo)
+      </label>
+    </p>
+
+    <h3>Permissões por módulo</h3>
+    {% include "usuarios/_grade_permissoes.html" %}
+
+    <button type="submit" class="btn btn-primary" style="margin-top:16px;">Criar usuário</button>
+  </form>
+</div>
+{% endblock %}

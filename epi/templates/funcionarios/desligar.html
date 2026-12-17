@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Desligar pessoa{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:480px;">
+  <h2 style="margin-top:0;">Desligar {{ funcionario["nome"] }}</h2>
+  <p class="texto-suave">
+    O histórico de entregas dele continua acessível normalmente. Ele só deixa de
+    aparecer na lista de pessoas ativas, não pode mais receber EPI, e some
+    dos alertas de vencimento — dá pra reativar a qualquer momento em "Ver desligados".
+  </p>
+  <form method="post" class="form-grid" style="flex-direction:column; align-items:stretch;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="data_desligamento">Data do desligamento</label>
+      <input type="date" id="data_desligamento" name="data_desligamento" value="{{ data_hoje_iso }}" required>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button type="submit" class="btn btn-danger">Confirmar desligamento</button>
+      <a class="btn btn-secondary" href="{{ url_for('funcionarios.index') }}">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

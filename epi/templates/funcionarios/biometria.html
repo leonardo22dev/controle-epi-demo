@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block titulo %}Digital — {{ funcionario["nome"] }}{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:560px;">
+  <h2 style="margin-top:0;">Digital de {{ funcionario["nome"] }}</h2>
+
+  {% if cadastro %}
+    <p class="texto-suave">
+      Digital cadastrada em {{ cadastro["data_cadastro"] }}{% if cadastro["planta_cadastro"] %} ({{ cadastro["planta_cadastro"] }}){% endif %}.
+      Capturar uma nova leitura abaixo substitui a atual.
+    </p>
+    <form method="post" action="{{ url_for('funcionarios.biometria_remover', funcionario_id=funcionario['id']) }}"
+          data-confirmar="Remover a digital cadastrada de {{ funcionario['nome'] }}?" style="margin-bottom:16px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-danger btn-sm">Remover digital cadastrada</button>
+    </form>
+  {% else %}
+    <p class="texto-suave">Nenhuma digital cadastrada ainda para esta pessoa.</p>
+  {% endif %}
+
+  <div id="aviso-ponte" class="flash flash-erro" style="display:none;">
+    Leitor não encontrado neste PC. Confirme que a ponte de biometria está instalada e rodando na estação onde o leitor Control iD está plugado.
+  </div>
+
+  <form method="post" id="form-biometria" style="display:flex; flex-direction:column; gap:14px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="template" id="campo-template">
+
+    <div class="field">
+      <label for="planta_cadastro">Planta onde o cadastro está sendo feito</label>
+      <select id="planta_cadastro" name="planta_cadastro">
+        {% for p in plantas %}
+          <option value="{{ p }}">{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field" style="border:1px solid var(--borda, #333); border-radius:8px; padding:12px;">
+      <label style="display:flex; gap:8px; align-items:flex-start; font-weight:normal;">
+        <input type="checkbox" name="consentimento" id="consentimento" required style="margin-top:3px;">
+        <span>
+          Confirmo que {{ funcionario["nome"] }} foi informado(a) de que sua digital será coletada e
+          armazenada para fins de identificação no lançamento de EPI, conforme a Lei Geral de Proteção
+          de Dados (LGPD), e consentiu com essa coleta. A digital pode ser removida a qualquer momento,
+          e é apagada automaticamente caso a pessoa seja desligada.
+        </span>
+      </label>
+    </div>
+
+    <div>
+      <button type="button" id="botao-capturar" class="btn btn-secondary">Capturar digital no leitor</button>
+      <span id="status-captura" class="texto-suave" style="margin-left:8px;"></span>
+    </div>
+
+    <div style="display:flex; gap:8px;">
+      <button type="submit" id="botao-salvar" class="btn btn-primary" disabled>Salvar digital</button>
+      <a class="btn btn-secondary" href="{{ url_for('funcionarios.index') }}">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block script_extra %}
+<script src="{{ url_for('static', filename='js/biometria.js') }}"></script>
+<script>
+  var botaoCapturar = document.getElementById("botao-capturar");
+  var botaoSalvar = document.getElementById("botao-salvar");
+  var statusCaptura = document.getElementById("status-captura");
+  var campoTemplate = document.getElementById("campo-template");
+  var avisoPonte = document.getElementById("aviso-ponte");
+
+  ponteBiometriaDisponivel().then(function (disponivel) {
+    if (!disponivel) {
+      avisoPonte.style.display = "block";
+      botaoCapturar.disabled = true;
+    }
+  });
+
+  botaoCapturar.addEventListener("click", function () {
+    botaoCapturar.disabled = true;
+    botaoSalvar.disabled = true;
+    statusCaptura.textContent = "Aguardando leitura no leitor...";
+    capturarDigital()
+      .then(function (resultado) {
+        campoTemplate.value = resultado.template;
+        var aviso = resultado.quality < 40 ? " Qualidade baixa — considere capturar de novo, firmando bem o dedo." : "";
+        statusCaptura.textContent = "Digital capturada (qualidade " + resultado.quality + "/100)." + aviso + " Confira o consentimento e salve.";
+        botaoSalvar.disabled = false;
+      })
+      .catch(function (erro) {
+        statusCaptura.textContent = erro.message;
+      })
+      .finally(function () {
+        botaoCapturar.disabled = false;
+      });
+  });
+</script>
+{% endblock %}

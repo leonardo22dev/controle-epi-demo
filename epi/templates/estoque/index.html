@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block titulo %}Estoque{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <strong>Certificados de Aprovação (CA)</strong>
+  <p class="texto-suave" style="margin:6px 0 0;">
+    {% if resumo_ca["vencido"] %}
+      <span class="badge badge-urgente">{{ resumo_ca["vencido"] }} com CA vencido</span>
+      — esses itens <strong>não podem ser entregues</strong> até o CA ser atualizado.
+    {% endif %}
+    {% if resumo_ca["vence_em_breve"] %}
+      <span class="badge badge-atencao">{{ resumo_ca["vence_em_breve"] }} vencendo em breve</span>
+    {% endif %}
+    {% if resumo_ca["sem_data"] %}
+      <span class="badge">{{ resumo_ca["sem_data"] }} sem data de CA</span>
+      — para esses o sistema não tem como barrar entrega de CA vencido.
+      Preencha o vencimento ao editar o EPI.
+    {% endif %}
+    {% if not resumo_ca["vencido"] and not resumo_ca["vence_em_breve"] and not resumo_ca["sem_data"] %}
+      Todos os EPIs desta planta estão com CA válido e com data preenchida.
+    {% endif %}
+  </p>
+</div>
+
+<div class="card">
+  <form method="get" class="form-grid">
+    <div class="field">
+      <label for="planta">Planta</label>
+      <select id="planta" name="planta" onchange="this.form.submit()">
+        {% for p in plantas %}
+          <option value="{{ p }}" {% if p == planta %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <noscript><button type="submit" class="btn btn-secondary">Filtrar</button></noscript>
+    <a href="{{ url_for('estoque.exportar', planta=planta) }}" class="btn btn-secondary" style="margin-left:auto;">Exportar Excel</a>
+    {# Os dois botões levam a planta que está sendo vista aqui, então a
+       permissão tem que ser checada NESSA planta. Checar sem planta (basta
+       poder editar alguma) mostrava o botão em uma planta onde a pessoa só
+       tem leitura, e a tela de destino respondia "sem permissão". #}
+    {% if current_user.tem_permissao("TRANSFERÊNCIAS", "ver", planta) %}
+      <a href="{{ url_for('estoque.transferencia', planta=planta) }}" class="btn btn-secondary">Transferências</a>
+    {% endif %}
+    {% if current_user.tem_permissao("ESTOQUE", "editar", planta) %}
+      <a href="{{ url_for('estoque.novo', planta=planta) }}" class="btn btn-primary">+ Novo EPI</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Código</th>
+          <th>Nome</th>
+          <th>CA</th>
+          <th>Saldo</th>
+          <th>Tempo de troca do EPI (dias)</th>
+          <th>Tamanho</th>
+          <th>Vencimento CA</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for epi in epis %}
+        <tr>
+          <td>{{ epi["id"] }}</td>
+          <td>{{ epi["codigo_barras"] }}</td>
+          <td>{{ epi["nome"] }}</td>
+          <td>{{ epi["ca"] }}</td>
+          <td>{{ epi["estoque"] }}</td>
+          <td>{{ epi["validade_meses"] }}</td>
+          <td>{{ epi["tamanho"] or "" }}</td>
+          <td>
+            {% if epi["situacao_ca"] == "vencido" %}
+              <span class="badge badge-urgente">{{ epi["vencimento_ca"] }}</span>
+              <br><span class="texto-suave">{{ epi["rotulo_ca"] }} — não pode ser entregue</span>
+            {% elif epi["situacao_ca"] == "vence_em_breve" %}
+              <span class="badge badge-atencao">{{ epi["vencimento_ca"] }}</span>
+              <br><span class="texto-suave">{{ epi["rotulo_ca"] }}</span>
+            {% elif epi["situacao_ca"] == "ok" %}
+              {{ epi["vencimento_ca"] }}
+            {% else %}
+              <span class="texto-suave">sem data</span>
+            {% endif %}
+            {% if epi["documento_ca"] %}
+              <a href="{{ url_for('estoque.documento_ca', epi_id=epi['id']) }}" target="_blank">(doc)</a>
+            {% endif %}
+          </td>
+          <td class="acoes">
+            {% if current_user.tem_permissao("ESTOQUE", "editar") %}
+              <a href="{{ url_for('estoque.editar', epi_id=epi['id']) }}" class="btn btn-secondary btn-sm">Editar</a>
+              <a href="{{ url_for('estoque.abastecer', epi_id=epi['id']) }}" class="btn btn-purple btn-sm">Abastecer</a>
+            {% endif %}
+            {% if current_user.tem_permissao("ESTOQUE", "excluir") %}
+              <a href="{{ url_for('estoque.conferir', epi_id=epi['id']) }}" class="btn btn-warning btn-sm">Conferir</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="texto-suave">Nenhum EPI cadastrado nessa planta.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

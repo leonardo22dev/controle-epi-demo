@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block titulo %}Digitais do IdBioTeste{% endblock %}
+{% block conteudo %}
+
+<div class="card">
+  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+    <h2 style="margin:0;">Digitais cadastradas no IdBioTeste</h2>
+    <span style="flex:1;"></span>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('funcionarios.biometria_vinculos') }}">Reler arquivo</a>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('funcionarios.index') }}">Voltar</a>
+  </div>
+  <p class="texto-suave" style="margin:8px 0 0;">
+    Quem cadastra digital é o <strong>IdBioTeste</strong>. Este sistema só lê o arquivo
+    dele e precisa saber, uma vez por pessoa, qual funcionário daqui corresponde a cada
+    digital de lá — os dois cadastros são independentes e os nomes não casam sozinhos.
+  </p>
+  <p class="texto-suave" style="margin:6px 0 0;">
+    {% if origem == "estação" %}
+      Lista lida <strong>nesta estação</strong>, pela ponte de biometria.
+    {% else %}
+      Arquivo: <code>{{ info["caminho"] }}</code>
+    {% endif %}
+    {% if info["existe"] %}
+      &middot; {{ info["total"] }} digital{{ "is" if info["total"] != 1 }}
+      {% if info["modificado_em"] %}&middot; atualizado em {{ info["modificado_em"] }}{% endif %}
+    {% endif %}
+  </p>
+</div>
+
+{% if erro_leitura %}
+<div class="card">
+  <p style="margin:0;"><strong>Não consegui ler o cadastro do IdBioTeste.</strong></p>
+  <p class="texto-suave" style="margin:6px 0 0;">{{ erro_leitura }}</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Nome no IdBioTeste</th>
+          <th>Qualidade</th>
+          <th>Cadastrada em</th>
+          <th>Funcionário vinculado</th>
+          {% if current_user.tem_permissao("FUNCIONÁRIOS", "editar") %}
+          <th>Ações</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cadastros %}
+        <tr data-cadastro="{{ c['cadastro_id'] }}">
+          <td>{{ c["cadastro_id"] }}</td>
+          <td>
+            {{ c["nome"] }}
+            {% if c["email"] %}<br><span class="texto-suave">{{ c["email"] }}</span>{% endif %}
+          </td>
+          <td>
+            {% if c["qualidade"] is not none %}
+              {% if c["qualidade"] >= 60 %}
+                <span class="badge badge-ok">{{ c["qualidade"] }}</span>
+              {% else %}
+                <span class="badge badge-atencao">{{ c["qualidade"] }}</span>
+              {% endif %}
+            {% else %}
+              <span class="texto-suave">&mdash;</span>
+            {% endif %}
+          </td>
+          <td>{{ c["criado_em"] or "-" }}</td>
+          <td>
+            {% if c["vinculo"] %}
+              <span class="badge badge-ok">{{ c["vinculo"]["nome"] }}</span>
+              {% if not c["vinculo"]["ativo"] %}
+                <br><span class="texto-suave">pessoa desligada — não identifica</span>
+              {% endif %}
+              {% if c["desatualizado"] %}
+                <br><span class="badge badge-urgente">digital recadastrada</span>
+                <br><span class="texto-suave">o servidor ainda usa a cópia antiga — ressincronize</span>
+              {% elif c["vinculo"]["sincronizado_em"] %}
+                <br><span class="texto-suave">cópia no servidor: {{ c["vinculo"]["sincronizado_em"] }}</span>
+              {% endif %}
+            {% else %}
+              <span class="texto-suave">não vinculada — não identifica ninguém</span>
+            {% endif %}
+          </td>
+          {% if current_user.tem_permissao("FUNCIONÁRIOS", "editar") %}
+          <td class="acoes">
+            {% if c["vinculo"] %}
+              <form method="post"
+                    action="{{ url_for('funcionarios.biometria_ressincronizar', cadastro_id=c['cadastro_id']) }}"
+                    style="display:inline; margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="template" value="{{ c['template'] }}">
+                <input type="hidden" name="qualidade" value="{{ c['qualidade'] if c['qualidade'] is not none else '' }}">
+                <input type="hidden" name="nome_no_idbio" value="{{ c['nome'] }}">
+                <button type="submit" class="btn {{ 'btn-primary' if c['desatualizado'] else 'btn-secondary' }} btn-sm">
+                  Ressincronizar
+                </button>
+              </form>
+              <form method="post"
+                    action="{{ url_for('funcionarios.biometria_desvincular', cadastro_id=c['cadastro_id']) }}"
+                    data-confirmar="Desfazer o vínculo desta digital com {{ c['vinculo']['nome'] }}? A digital continua cadastrada no IdBioTeste.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Desvincular</button>
+              </form>
+            {% else %}
+              <form method="post"
+                    action="{{ url_for('funcionarios.biometria_vincular', cadastro_id=c['cadastro_id']) }}"
+                    style="display:flex; gap:6px; align-items:center;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="template" value="{{ c['template'] }}">
+                <input type="hidden" name="qualidade" value="{{ c['qualidade'] if c['qualidade'] is not none else '' }}">
+                <input type="hidden" name="nome_no_idbio" value="{{ c['nome'] }}">
+                <select name="funcionario_id" required>
+                  <option value="">Escolha a pessoa...</option>
+                  {% for f in disponiveis %}
+                    <option value="{{ f['id'] }}">{{ f["nome"] }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Vincular</button>
+              </form>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="texto-suave">
+            {% if erro_leitura %}
+              Não foi possível listar as digitais — veja o aviso acima.
+            {% else %}
+              Nenhuma digital cadastrada no IdBioTeste ainda. Cadastre por lá e volte aqui para vincular.
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if orfaos %}
+<div class="card">
+  <h3 style="margin-top:0;">Digitais que sumiram do IdBioTeste</h3>
+  <p class="texto-suave" style="margin:0 0 10px;">
+    Estavam vinculadas e não estão mais no arquivo — foram apagadas lá. O servidor
+    <strong>continua identificando</strong> por elas, usando a cópia que guardou.
+    Se a intenção era remover, desfaça o vínculo aqui também.
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>Pessoa</th><th>Cópia de</th><th>Ações</th></tr></thead>
+      <tbody>
+        {% for o in orfaos %}
+        <tr>
+          <td>{{ o["cadastro_id"] }}</td>
+          <td>{{ o["vinculo"]["nome"] }}</td>
+          <td>{{ o["vinculo"]["sincronizado_em"] or "-" }}</td>
+          <td class="acoes">
+            {% if current_user.tem_permissao("FUNCIONÁRIOS", "editar") %}
+            <form method="post"
+                  action="{{ url_for('funcionarios.biometria_desvincular', cadastro_id=o['cadastro_id']) }}"
+                  data-confirmar="Desfazer o vínculo e parar de identificar {{ o['vinculo']['nome'] }} por essa digital?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-danger btn-sm">Desvincular</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+
+<form method="post" id="form-cadastros-estacao" style="display:none;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="cadastros_json" id="campo-cadastros-json">
+</form>
+
+<div class="card" id="aviso-estacao" hidden>
+  <p class="texto-suave" style="margin:0;" id="aviso-estacao-texto"></p>
+</div>
+
+{% endblock %}
+
+{% block script_extra %}
+<script src="{{ url_for('static', filename='js/biometria.js') }}"></script>
+<script>
+  // AS DIGITAIS VÊM DA ESTAÇÃO, NÃO DO SERVIDOR.
+  //
+  // O cadastros.json do IdBioTeste fica na máquina do almoxarifado, junto do
+  // leitor. Em produção o Flask roda numa VM e não enxerga esse arquivo —
+  // então a ponte (que roda aqui) o lê e o navegador entrega a lista ao
+  // servidor, que renderiza a tabela normalmente. Um caminho de renderização
+  // só, em vez de uma tabela feita no servidor e outra em JavaScript.
+  var ORIGEM_ATUAL = {{ origem | tojson }};
+  var avisoEstacao = document.getElementById("aviso-estacao");
+  var avisoTexto = document.getElementById("aviso-estacao-texto");
+
+  function avisar(texto) {
+    avisoTexto.textContent = texto;
+    avisoEstacao.hidden = false;
+  }
+
+  (async function () {
+    if (ORIGEM_ATUAL === "estação") return;  // já veio da estação; não repete
+
+    var resposta;
+    try {
+      resposta = await fetch(PONTE_BIOMETRIA_URL + "/cadastros",
+                             { signal: AbortSignal.timeout(8000) });
+    } catch (erro) {
+      avisar("A ponte de biometria não está respondendo neste computador. " +
+             "A lista acima é a que o servidor enxerga; para cadastrar digital " +
+             "nova a partir desta estação, a ponte precisa estar rodando aqui.");
+      return;
+    }
+
+    var dados = await resposta.json();
+    if (!dados.ok) {
+      avisar("A ponte não conseguiu ler o cadastro do IdBioTeste: " + (dados.erro || ""));
+      return;
+    }
+    if (!dados.cadastros.length) {
+      avisar("Nenhuma digital cadastrada no IdBioTeste desta estação.");
+      return;
+    }
+
+    // Só recarrega quando a estação tem algo que o servidor não listou —
+    // senão a página ficaria se repostando a cada abertura sem necessidade.
+    var naTela = Array.prototype.map.call(
+      document.querySelectorAll("tr[data-cadastro]"),
+      function (linha) { return parseInt(linha.getAttribute("data-cadastro"), 10); }
+    );
+    var novidade = dados.cadastros.some(function (c) {
+      return naTela.indexOf(c.cadastro_id) === -1;
+    });
+    if (!novidade) return;
+
+    document.getElementById("campo-cadastros-json").value = JSON.stringify(dados.cadastros);
+    document.getElementById("form-cadastros-estacao").submit();
+  })();
+</script>
+{% endblock %}

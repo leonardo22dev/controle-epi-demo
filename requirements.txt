@@ -1,0 +1,11 @@
+Flask
+Flask-Login
+Flask-WTF
+Flask-Limiter
+Waitress
+python-dotenv
+pandas
+openpyxl
+reportlab
+Pillow
+gunicorn

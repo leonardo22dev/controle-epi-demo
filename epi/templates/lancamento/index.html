@@ -1,0 +1,834 @@
+{% extends "base.html" %}
+{% block titulo %}Lançamento{% endblock %}
+{% block conteudo %}
+
+<div class="card">
+  <form method="get" class="form-grid">
+    <div class="field">
+      <label for="planta">Planta</label>
+      <select id="planta" name="planta" onchange="this.form.submit()">
+        {% for p in plantas %}
+          <option value="{{ p }}" {% if p == planta %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <noscript><button type="submit" class="btn btn-secondary">Filtrar</button></noscript>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Lançar entrega</h2>
+
+  <!-- Faixa de identificação: quem é a pessoa no balcão. Fica ACIMA da grade
+       de campos, não dentro dela, porque .form-grid alinha os campos pela
+       base — qualquer coisa de altura diferente ali dentro desalinha o resto.
+       Vale pros dois caminhos (rosto e digital), então o status é um só. -->
+  <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
+    <div id="caixa-camera" hidden
+         style="width:76px; height:57px; border-radius:6px; overflow:hidden; background:#000; flex:none;">
+      <video id="video-identificacao-rosto" autoplay playsinline muted
+             style="width:100%; height:100%; object-fit:cover;"></video>
+    </div>
+    <div id="status-identificacao" class="texto-suave" style="flex:1; min-width:180px;"></div>
+    <button type="button" id="botao-virar-camera" class="btn btn-secondary btn-sm" hidden>Virar câmera</button>
+    <button type="button" id="botao-camera" class="btn btn-secondary btn-sm">Desligar câmera</button>
+  </div>
+
+  <form method="post" action="{{ url_for('lancamento.lancar') }}" id="form-lancamento">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="planta" value="{{ planta }}">
+    <input type="hidden" name="identificado_por" id="campo-identificado-por" value="manual">
+    <input type="hidden" name="identificacao_distancia" id="campo-identificacao-distancia">
+
+    <div class="form-grid">
+      <div class="field" style="min-width:min(280px, 100%);">
+        <label for="funcionario">Pessoa</label>
+        <input type="text" id="funcionario" name="funcionario" list="lista-funcionarios"
+               autocomplete="off" required>
+        <datalist id="lista-funcionarios">
+          {% for nome in funcionarios_setor %}
+            <option value="{{ nome }}">
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="field">
+        <label for="setor">Setor</label>
+        <input type="text" id="setor" name="setor">
+      </div>
+      <div class="field">
+        <label for="data">Data</label>
+        <input type="date" id="data" name="data" value="{{ data_hoje_iso }}">
+      </div>
+    </div>
+
+    <div class="form-grid" style="margin-top:14px;">
+      <div class="field" style="min-width:min(320px, 100%);">
+        <label for="epi-busca">Não tem o leitor? Busque o EPI pelo nome</label>
+        <input type="text" id="epi-busca" list="lista-epis-busca" autocomplete="off" placeholder="Digite o nome do EPI...">
+        <datalist id="lista-epis-busca">
+          {% for label in epis_busca %}
+            <option value="{{ label }}">
+          {% endfor %}
+        </datalist>
+      </div>
+    </div>
+
+    <!-- O carrinho viaja como JSON num campo escondido. O servidor valida
+         tudo de novo (ver _ler_itens_do_form), então mexer nisto pelo
+         navegador não entrega EPI nenhum sem passar pelas mesmas checagens. -->
+    <input type="hidden" name="itens" id="campo-itens" value="[]">
+
+    <div class="form-grid" style="margin-top:14px;">
+      <div class="field" style="min-width:min(380px, 100%);">
+        <label for="scanner">Código de barras</label>
+        <input type="text" id="scanner" name="scanner" autofocus autocomplete="off"
+               placeholder="Bipe o código de barras e vá somando os itens da retirada">
+      </div>
+      <button type="button" id="botao-adicionar" class="btn btn-secondary" style="height:38px;">Adicionar</button>
+    </div>
+
+    <div style="margin-top:18px;">
+      <h3 style="margin:0 0 8px;">Itens desta retirada</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>EPI</th>
+              <th style="width:110px;">Qtd</th>
+              <th style="width:90px;"></th>
+            </tr>
+          </thead>
+          <tbody id="corpo-carrinho">
+            <tr id="linha-carrinho-vazio">
+              <td colspan="3" class="texto-suave">
+                Nenhum item ainda — bipe o código de barras ou busque o EPI pelo nome.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px;">
+        <span id="resumo-carrinho" class="texto-suave"></span>
+        <span style="flex:1;"></span>
+        <button type="submit" id="botao-confirmar-retirada" class="btn btn-primary" disabled>
+          Confirmar retirada
+        </button>
+      </div>
+    </div>
+
+    <!-- Os campos do PIN moram dentro do formulário de propósito: o que a
+         pessoa digita na caixa é exatamente o que é enviado, sem JS copiando
+         valor de um lugar pro outro (uma cópia a menos pra dar errado). -->
+    <div id="modal-pin" class="modal-overlay" hidden>
+      <div class="modal-caixa">
+        <h3 style="margin-top:0;">Confirmar recebimento</h3>
+        <p class="texto-suave" style="margin-top:-8px;" id="modal-pin-nome"></p>
+        <p id="modal-pin-instrucao" style="margin:0 0 12px;"></p>
+
+        <!-- Template lido na hora. Quem confere é o SERVIDOR
+             (epi/verificacao_digital.py) — o navegador não decide se bateu. -->
+        <input type="hidden" name="template_lido" id="campo-template-lido">
+        <!-- Veredito ASSINADO pela ponte. É o caminho usado quando o servidor
+             está noutra máquina (produção): lá ele não tem leitor e não
+             consegue comparar, então quem compara é a estação — e assina,
+             pra o servidor não depender da palavra do navegador. -->
+        <input type="hidden" name="desafio_nonce" id="campo-desafio-nonce">
+        <input type="hidden" name="desafio_bateu" id="campo-desafio-bateu">
+        <input type="hidden" name="desafio_score" id="campo-desafio-score">
+        <input type="hidden" name="desafio_assinatura" id="campo-desafio-assinatura">
+
+        <div id="bloco-digital" hidden style="text-align:center;">
+          <p id="status-digital" class="texto-suave" style="min-height:3em;"></p>
+          <button type="button" id="botao-ler-digital" class="btn btn-primary">
+            Ler digital
+          </button>
+        </div>
+
+        <div id="bloco-pin">
+        <div class="field" style="max-width:220px; margin:0 auto;">
+          <label for="pin">PIN de {{ tamanho_pin }} dígitos</label>
+          <input type="password" id="pin" name="pin" inputmode="numeric" pattern="[0-9]*"
+                 maxlength="{{ tamanho_pin }}" autocomplete="off"
+                 style="text-align:center; letter-spacing:0.5em; font-size:1.4rem;">
+        </div>
+
+        <div class="field" id="campo-pin-repetido" style="max-width:220px; margin:10px auto 0;" hidden>
+          <label for="pin_repetido">Repita o PIN</label>
+          <input type="password" id="pin_repetido" name="pin_repetido" inputmode="numeric" pattern="[0-9]*"
+                 maxlength="{{ tamanho_pin }}" autocomplete="off"
+                 style="text-align:center; letter-spacing:0.5em; font-size:1.4rem;">
+        </div>
+
+        <p id="status-pin" class="texto-suave" style="min-height:2.4em;"></p>
+        </div>
+
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <button type="button" id="botao-cancelar-pin" class="btn btn-secondary">Cancelar</button>
+          <button type="button" id="botao-confirmar-pin" class="btn btn-primary">Confirmar e lançar</button>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Últimas entregas — {{ planta }}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Pessoa</th>
+          <th>Setor</th>
+          <th>EPI</th>
+          <th>CA</th>
+          <th>Tamanho</th>
+          <th>Qtd</th>
+          <th>Confirmação</th>
+          <th>Lançado por</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in entregas %}
+        <tr>
+          <td>{{ e["data"] }}</td>
+          <td>{{ e["funcionario"] }}</td>
+          <td>{{ e["setor"] }}</td>
+          <td>{{ e["epi_nome"] }}</td>
+          <td>{{ e["ca"] }}</td>
+          <td>{{ e["tamanho"] or "" }}</td>
+          <td>{{ e["qtd_entregue"] }}</td>
+          <td>
+            {% if e["confirmado_por"] == "digital" %}
+              <span class="badge badge-ok">Digital</span>
+            {% elif e["confirmado_por"] == "senha" %}
+              <span class="badge badge-ok">PIN</span>
+            {% elif e["confirmado_por"] == "rosto" %}
+              <span class="badge badge-atencao">Rosto (antigo)</span>
+            {% else %}
+              <span class="texto-suave">&mdash;</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if e["lancado_por"] %}
+              {{ e["lancado_por"] }}<br>
+              <span class="texto-suave">{{ e["lancado_em"] | carimbo_enxuto(e["data"]) }}</span>
+            {% else %}
+              <span class="texto-suave">não registrado</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="texto-suave">Nenhuma entrega registrada nessa planta ainda.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block script_extra %}
+<script src="{{ url_for('static', filename='js/biometria.js') }}"></script>
+<script src="{{ url_for('static', filename='js/vendor/face-api.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/rosto.js') }}"></script>
+<script>
+  var funcionariosSetor = {{ funcionarios_setor | tojson }};
+  var episBusca = {{ epis_busca | tojson }};
+  var TAMANHO_PIN = {{ tamanho_pin }};
+  var MODO_CONFIRMACAO = {{ modo_confirmacao | tojson }};
+
+  var campoFuncionario = document.getElementById("funcionario");
+  var campoSetor = document.getElementById("setor");
+  var campoScanner = document.getElementById("scanner");
+  var campoIdentificadoPor = document.getElementById("campo-identificado-por");
+  var campoIdentificacaoDistancia = document.getElementById("campo-identificacao-distancia");
+  var statusIdentificacao = document.getElementById("status-identificacao");
+
+  function preencherSetorAuto() {
+    var nome = campoFuncionario.value;
+    if (Object.prototype.hasOwnProperty.call(funcionariosSetor, nome)) {
+      campoSetor.value = funcionariosSetor[nome];
+    }
+  }
+  campoFuncionario.addEventListener("change", preencherSetorAuto);
+  campoFuncionario.addEventListener("blur", preencherSetorAuto);
+
+  // Digitar o nome à mão desfaz qualquer identificação automática anterior —
+  // senão o registro diria "identificado pelo rosto" para uma pessoa que foi
+  // escolhida na mão depois que o rosto errou.
+  campoFuncionario.addEventListener("input", function () {
+    campoIdentificadoPor.value = "manual";
+    campoIdentificacaoDistancia.value = "";
+  });
+
+  function mostrarStatusIdentificacao(texto) {
+    statusIdentificacao.textContent = texto;
+  }
+
+  // Preenche o nome vindo de rosto/digital. Não atropela um nome DIGITADO à
+  // mão; mas se o nome atual também veio de identificação automática e agora
+  // outra pessoa foi reconhecida, troca — é o caso normal da fila no balcão:
+  // uma pessoa sai e a seguinte chega sem ninguém limpar o campo.
+  function registrarIdentificacao(nome, origem, distancia) {
+    if (campoFuncionario.value !== nome) {
+      var podeTrocar = !campoFuncionario.value || campoIdentificadoPor.value !== "manual";
+      if (!podeTrocar) return;
+    }
+    campoFuncionario.value = nome;
+    preencherSetorAuto();
+    // Depois de mexer no value, porque o listener de "input" zera a origem.
+    campoIdentificadoPor.value = origem;
+    campoIdentificacaoDistancia.value = distancia === null ? "" : distancia.toFixed(3);
+  }
+
+  // ---------------------------------------------------------------------
+  // CARRINHO DA RETIRADA — a pessoa leva vários EPIs e confirma UMA vez.
+  // Antes cada item era um formulário inteiro, com um PIN cada. Um PIN por
+  // retirada é também o que a ficha de papel sempre fez: uma assinatura
+  // embaixo de uma lista, não uma por linha.
+  // ---------------------------------------------------------------------
+
+  var campoEpiBusca = document.getElementById("epi-busca");
+  var campoItens = document.getElementById("campo-itens");
+  var corpoCarrinho = document.getElementById("corpo-carrinho");
+  var linhaVazio = document.getElementById("linha-carrinho-vazio");
+  var resumoCarrinho = document.getElementById("resumo-carrinho");
+  var botaoAdicionar = document.getElementById("botao-adicionar");
+  var botaoConfirmar = document.getElementById("botao-confirmar-retirada");
+
+  // rótulo legível a partir do código de barras — episBusca vem como
+  // {rótulo: código}, e aqui precisamos do caminho inverso.
+  var rotuloPorCodigo = {};
+  Object.keys(episBusca).forEach(function (rotulo) {
+    rotuloPorCodigo[episBusca[rotulo]] = rotulo;
+  });
+
+  var carrinho = [];
+
+  function desenharCarrinho() {
+    corpoCarrinho.innerHTML = "";
+
+    if (!carrinho.length) {
+      corpoCarrinho.appendChild(linhaVazio);
+      resumoCarrinho.textContent = "";
+      botaoConfirmar.disabled = true;
+      campoItens.value = "[]";
+      return;
+    }
+
+    carrinho.forEach(function (item, indice) {
+      var tr = document.createElement("tr");
+
+      var tdNome = document.createElement("td");
+      tdNome.textContent = item.rotulo;
+      tr.appendChild(tdNome);
+
+      var tdQtd = document.createElement("td");
+      var inputQtd = document.createElement("input");
+      inputQtd.type = "number";
+      inputQtd.min = "1";
+      inputQtd.step = "1";
+      inputQtd.value = item.qtd;
+      inputQtd.style.width = "90px";
+      inputQtd.setAttribute("aria-label", "Quantidade de " + item.rotulo);
+      inputQtd.addEventListener("input", function () {
+        var valor = parseInt(inputQtd.value, 10);
+        // Enquanto o campo está sendo digitado ele pode ficar vazio; só
+        // guarda valor válido, sem reescrever o que a pessoa está digitando.
+        if (!isNaN(valor) && valor > 0) {
+          item.qtd = valor;
+          atualizarResumo();
+        }
+      });
+      inputQtd.addEventListener("blur", function () {
+        var valor = parseInt(inputQtd.value, 10);
+        if (isNaN(valor) || valor < 1) {
+          item.qtd = 1;
+          inputQtd.value = 1;
+          atualizarResumo();
+        }
+      });
+      tdQtd.appendChild(inputQtd);
+      tr.appendChild(tdQtd);
+
+      var tdAcao = document.createElement("td");
+      var botaoRemover = document.createElement("button");
+      botaoRemover.type = "button";
+      botaoRemover.className = "btn btn-danger btn-sm";
+      botaoRemover.textContent = "Remover";
+      botaoRemover.addEventListener("click", function () {
+        carrinho.splice(indice, 1);
+        desenharCarrinho();
+        campoScanner.focus();
+      });
+      tdAcao.appendChild(botaoRemover);
+      tr.appendChild(tdAcao);
+
+      corpoCarrinho.appendChild(tr);
+    });
+
+    botaoConfirmar.disabled = false;
+    atualizarResumo();
+  }
+
+  function atualizarResumo() {
+    var pecas = carrinho.reduce(function (total, item) { return total + item.qtd; }, 0);
+    resumoCarrinho.textContent =
+      carrinho.length + (carrinho.length === 1 ? " item" : " itens") +
+      ", " + pecas + (pecas === 1 ? " peça" : " peças");
+    campoItens.value = JSON.stringify(
+      carrinho.map(function (item) { return { barcode: item.barcode, qtd: item.qtd }; })
+    );
+  }
+
+  function adicionarAoCarrinho(barcode) {
+    barcode = (barcode || "").trim();
+    if (!barcode) return;
+
+    var rotulo = rotuloPorCodigo[barcode];
+    if (!rotulo) {
+      mostrarStatusIdentificacao(
+        "Código " + barcode + " não está cadastrado nesta planta — confira o EPI em Estoque."
+      );
+      campoScanner.select();
+      return;
+    }
+
+    // Bipar de novo o mesmo código soma na linha que já existe, em vez de
+    // criar uma linha repetida (duas linhas do mesmo EPI dariam duas
+    // checagens de saldo separadas).
+    var existente = carrinho.find(function (item) { return item.barcode === barcode; });
+    if (existente) {
+      existente.qtd += 1;
+    } else {
+      carrinho.push({ barcode: barcode, rotulo: rotulo, qtd: 1 });
+    }
+
+    desenharCarrinho();
+    campoScanner.value = "";
+    campoScanner.focus();
+  }
+
+  botaoAdicionar.addEventListener("click", function () {
+    adicionarAoCarrinho(campoScanner.value);
+  });
+
+  // O leitor de código de barras manda um Enter no fim da leitura: é esse
+  // Enter que adiciona o item, sem ninguém tirar a mão do scanner.
+  campoScanner.addEventListener("keydown", function (evento) {
+    if (evento.key === "Enter") {
+      evento.preventDefault();
+      adicionarAoCarrinho(campoScanner.value);
+    }
+  });
+
+  function selecionarEpiManual() {
+    var label = campoEpiBusca.value;
+    if (Object.prototype.hasOwnProperty.call(episBusca, label)) {
+      adicionarAoCarrinho(episBusca[label]);
+      campoEpiBusca.value = "";
+    }
+  }
+  campoEpiBusca.addEventListener("change", selecionarEpiManual);
+  campoEpiBusca.addEventListener("keydown", function (evento) {
+    if (evento.key === "Enter") {
+      evento.preventDefault();
+      selecionarEpiManual();
+    }
+  });
+
+  desenharCarrinho();
+
+  // ---------------------------------------------------------------------
+  // IDENTIFICAÇÃO (quem é a pessoa) — rosto ao vivo e digital, as duas em
+  // segundo plano, sem clique. Nenhuma das duas autoriza coisa alguma: quem
+  // confirma o recebimento é o PIN, mais abaixo. É justamente por isso que
+  // dá pra identificar sozinho: reconhecer errado não entrega EPI pra
+  // ninguém, porque o PIN da outra pessoa não vai conferir.
+  // ---------------------------------------------------------------------
+
+  // O laco de identificacao por digital so roda quando a confirmacao e por
+  // PIN. Com a confirmacao por DIGITAL ele seria um estorvo: o laco mantem
+  // uma sessao de captura aberta esperando dedo por ate 30s, e a BioUSB
+  // atende uma sessao por vez -- ao pedir a leitura de confirmacao, uma das
+  // duas e derrubada ("BioUSB nao respondeu ao 'info' como esperado").
+  // Alem disso seria redundante: nesse modo quem identifica e o rosto, e o
+  // dedo existe para confirmar.
+  var candidatosBiometria = [];
+  ponteBiometriaDisponivel().then(function (disponivel) {
+    if (!disponivel) return;
+    if (MODO_CONFIRMACAO === "digital") {
+      mostrarStatusIdentificacao(
+        "Leitor pronto — ele e usado na hora de confirmar a retirada."
+      );
+      return;
+    }
+    fetch("{{ url_for('lancamento.biometrias') }}")
+      .then(function (resposta) { return resposta.json(); })
+      .then(function (candidatos) {
+        candidatosBiometria = candidatos;
+        identificarContinuamente(
+          function () {
+            return candidatosBiometria.map(function (c) {
+              return { funcionario_id: c.funcionario_id, template: c.template };
+            });
+          },
+          {
+            onIdentificado: function (resultado) {
+              var candidato = candidatosBiometria.find(function (c) { return c.funcionario_id === resultado.funcionario_id; });
+              if (!candidato) return;
+              registrarIdentificacao(candidato.nome, "digital", null);
+              mostrarStatusIdentificacao("Identificado pela digital: " + candidato.nome);
+              campoScanner.focus();
+            },
+            onSemMatch: function () {},
+            onErro: function () {},
+          }
+        );
+      });
+  });
+
+  // --- câmera ao vivo ---
+  var CHAVE_CAMERA = "epi_camera_identificacao";
+  var caixaCamera = document.getElementById("caixa-camera");
+  var videoRosto = document.getElementById("video-identificacao-rosto");
+  var botaoCamera = document.getElementById("botao-camera");
+  var botaoVirarCamera = document.getElementById("botao-virar-camera");
+
+  var streamRosto = null;
+  var controladorRosto = null;
+  var modoCamera = "user";
+  var candidatosRosto = [];
+
+  function cameraDesligadaPeloUsuario() {
+    try {
+      return window.localStorage.getItem(CHAVE_CAMERA) === "desligada";
+    } catch (erro) {
+      return false; // navegador sem localStorage: trata como ligada
+    }
+  }
+
+  function lembrarEscolhaCamera(desligada) {
+    try {
+      window.localStorage.setItem(CHAVE_CAMERA, desligada ? "desligada" : "ligada");
+    } catch (erro) {
+      // sem localStorage a escolha vale só nesta página — não é motivo pra falhar
+    }
+  }
+
+  function pararCamera() {
+    if (controladorRosto) { controladorRosto.parar(); controladorRosto = null; }
+    if (streamRosto) { pararCameraRosto(streamRosto); streamRosto = null; }
+    caixaCamera.hidden = true;
+    botaoVirarCamera.hidden = true;
+    botaoCamera.textContent = "Ligar câmera";
+  }
+
+  async function ligarCamera() {
+    botaoCamera.textContent = "Desligar câmera";
+    mostrarStatusIdentificacao("Ligando a câmera...");
+
+    try {
+      var resposta = await fetch("{{ url_for('lancamento.rostos') }}");
+      candidatosRosto = await resposta.json();
+    } catch (erro) {
+      mostrarStatusIdentificacao("Não consegui buscar os cadastros faciais. Escolha a pessoa na lista.");
+      return;
+    }
+    if (!candidatosRosto.length) {
+      mostrarStatusIdentificacao("Ninguém tem rosto cadastrado ainda — cadastre em Pessoas > Rosto.");
+      return;
+    }
+
+    try {
+      streamRosto = await iniciarCameraRosto(videoRosto, modoCamera);
+    } catch (erro) {
+      mostrarStatusIdentificacao("Não consegui ligar a câmera. Escolha a pessoa na lista.");
+      return;
+    }
+    caixaCamera.hidden = false;
+    botaoVirarCamera.hidden = false;
+    mostrarStatusIdentificacao("Câmera ligada — a pessoa é reconhecida sozinha ao chegar.");
+
+    controladorRosto = identificarRostoContinuamente(
+      videoRosto,
+      function () { return candidatosRosto; },
+      {
+        onIdentificado: function (resultado) {
+          var achado = candidatosRosto.find(function (c) { return c.funcionario_id === resultado.funcionario_id; });
+          if (!achado) return;
+          registrarIdentificacao(achado.nome, "rosto", resultado.distancia);
+          mostrarStatusIdentificacao("Reconhecido: " + achado.nome);
+        },
+        // Ninguém conhecido na frente é o estado normal entre uma entrega e
+        // outra — não vira mensagem de erro piscando na tela o dia inteiro.
+        onSemMatch: function () {},
+        onErro: function (mensagem) { mostrarStatusIdentificacao(mensagem); },
+      }
+    );
+  }
+
+  botaoCamera.addEventListener("click", function () {
+    if (streamRosto) {
+      pararCamera();
+      lembrarEscolhaCamera(true);
+      mostrarStatusIdentificacao("Câmera desligada. Escolha a pessoa na lista.");
+    } else {
+      lembrarEscolhaCamera(false);
+      ligarCamera();
+    }
+  });
+
+  botaoVirarCamera.addEventListener("click", async function () {
+    botaoVirarCamera.disabled = true;
+    try {
+      var resultado = await alternarCameraRosto(videoRosto, streamRosto, modoCamera);
+      streamRosto = resultado.stream;
+      modoCamera = resultado.modo;
+    } catch (erro) {
+      // sem outra câmera — segue com a atual
+    } finally {
+      botaoVirarCamera.disabled = false;
+    }
+  });
+
+  if (cameraDesligadaPeloUsuario()) {
+    botaoCamera.textContent = "Ligar câmera";
+    mostrarStatusIdentificacao("Câmera desligada. Escolha a pessoa na lista.");
+  } else {
+    ligarCamera();
+  }
+
+  window.addEventListener("beforeunload", pararCamera);
+
+  // ---------------------------------------------------------------------
+  // CONFIRMAÇÃO (a pessoa assente com o recebimento) — PIN dela.
+  // Sem PIN correto não lança: quem decide isso é o servidor, em
+  // lancamento.lancar(). O que acontece aqui é só a caixa de digitação.
+  // ---------------------------------------------------------------------
+
+  var formLancamento = document.getElementById("form-lancamento");
+  var modalPin = document.getElementById("modal-pin");
+  var modalPinNome = document.getElementById("modal-pin-nome");
+  var modalPinInstrucao = document.getElementById("modal-pin-instrucao");
+  var campoPin = document.getElementById("pin");
+  var campoPinRepetido = document.getElementById("pin_repetido");
+  var blocoPinRepetido = document.getElementById("campo-pin-repetido");
+  var statusPin = document.getElementById("status-pin");
+  var botaoConfirmarPin = document.getElementById("botao-confirmar-pin");
+  var botaoCancelarPin = document.getElementById("botao-cancelar-pin");
+  var blocoPin = document.getElementById("bloco-pin");
+  var blocoDigital = document.getElementById("bloco-digital");
+  var statusDigital = document.getElementById("status-digital");
+  var botaoLerDigital = document.getElementById("botao-ler-digital");
+  var campoTemplateLido = document.getElementById("campo-template-lido");
+  var campoDesafioNonce = document.getElementById("campo-desafio-nonce");
+  var campoDesafioBateu = document.getElementById("campo-desafio-bateu");
+  var campoDesafioScore = document.getElementById("campo-desafio-score");
+  var campoDesafioAssinatura = document.getElementById("campo-desafio-assinatura");
+  var modoDesteLancamento = "pin";
+
+  function fecharModalPin() {
+    modalPin.hidden = true;
+    campoPin.value = "";
+    campoPinRepetido.value = "";
+    limparConferencia();
+    statusPin.textContent = "";
+    statusDigital.textContent = "";
+  }
+
+  formLancamento.addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    abrirModalPin();
+  });
+
+  async function abrirModalPin() {
+    var nome = campoFuncionario.value.trim();
+    if (!nome) {
+      campoFuncionario.focus();
+      return;
+    }
+    // Pedir o PIN de uma retirada vazia gastaria uma das tentativas da
+    // pessoa por nada, e o servidor recusaria em seguida de qualquer jeito.
+    if (!carrinho.length) {
+      campoScanner.focus();
+      return;
+    }
+
+    modalPin.hidden = false;
+    modalPinNome.textContent = nome;
+    blocoPinRepetido.hidden = true;
+    campoPin.value = "";
+    campoPinRepetido.value = "";
+    statusPin.textContent = "";
+    botaoConfirmarPin.disabled = true;
+    modalPinInstrucao.textContent = "Verificando...";
+
+    var situacao;
+    try {
+      var resposta = await fetch("{{ url_for('lancamento.situacao_pin') }}?funcionario=" + encodeURIComponent(nome));
+      var corpo = await resposta.json();
+      situacao = corpo.situacao;
+      modoDesteLancamento = corpo.modo || "pin";
+    } catch (erro) {
+      // Sem resposta do servidor, pede o PIN assim mesmo: o servidor decide
+      // de novo no POST, então o pior caso é uma mensagem de erro depois.
+      situacao = "ok";
+      modoDesteLancamento = "pin";
+    }
+
+    if (situacao === "nao_cadastrado") {
+      modalPinInstrucao.textContent = "Essa pessoa não está no cadastro. Cadastre em Pessoas antes de lançar.";
+      return;
+    }
+    if (situacao === "desligado") {
+      modalPinInstrucao.textContent = "Essa pessoa está desligada — não é possível lançar EPI para ela.";
+      return;
+    }
+    // O servidor decide o modo POR PESSOA: quem não tem digital vinculada
+    // confirma por PIN mesmo com o modo geral em digital.
+    if (modoDesteLancamento === "digital") {
+      blocoPin.hidden = true;
+      blocoDigital.hidden = false;
+      botaoConfirmarPin.disabled = true;
+      modalPinInstrucao.textContent =
+        "Encoste o dedo no leitor para confirmar que recebeu o EPI.";
+      statusDigital.textContent = "";
+      campoTemplateLido.value = "";
+      lerDigitalParaConfirmar();
+      return;
+    }
+    blocoPin.hidden = false;
+    blocoDigital.hidden = true;
+
+    if (situacao === "bloqueado") {
+      modalPinInstrucao.textContent =
+        "O PIN dessa pessoa está bloqueado por excesso de tentativas. " +
+        "Peça a quem cuida do cadastro de pessoas para redefinir em Pessoas > Redefinir PIN.";
+      return;
+    }
+
+    botaoConfirmarPin.disabled = false;
+    if (situacao === "sem_pin") {
+      modalPinInstrucao.textContent =
+        "Primeira entrega: crie um PIN de " + TAMANHO_PIN + " dígitos. " +
+        "Ele será pedido toda vez que você receber EPI — não conte para ninguém.";
+      blocoPinRepetido.hidden = false;
+    } else {
+      modalPinInstrucao.textContent = "Digite seu PIN para confirmar que recebeu o EPI.";
+    }
+    campoPin.focus();
+  }
+
+  // Só dígitos, e pula sozinho pro campo seguinte quando completa — teclado
+  // numérico de celular/tablet não tem Tab à mão.
+  function apenasDigitos(campo, aoCompletar) {
+    campo.addEventListener("input", function () {
+      campo.value = campo.value.replace(/\D/g, "").slice(0, TAMANHO_PIN);
+      if (campo.value.length === TAMANHO_PIN && aoCompletar) aoCompletar();
+    });
+  }
+  apenasDigitos(campoPin, function () {
+    if (!blocoPinRepetido.hidden) campoPinRepetido.focus();
+  });
+  apenasDigitos(campoPinRepetido, null);
+
+  function limparConferencia() {
+    campoTemplateLido.value = "";
+    campoDesafioNonce.value = "";
+    campoDesafioBateu.value = "";
+    campoDesafioScore.value = "";
+    campoDesafioAssinatura.value = "";
+  }
+
+  // Caminho da WEB: o servidor emite um desafio assinado, a ponte confere a
+  // digital e devolve o veredito assinado. O servidor confere a assinatura.
+  // Nada aqui decide se bateu — este código só leva e traz.
+  async function conferirPorDesafio(nome) {
+    var resposta = await fetch(
+      "{{ url_for('lancamento.desafio_digital') }}?funcionario=" + encodeURIComponent(nome));
+    var dados = await resposta.json();
+    if (!dados.ok) return null;  // servidor sem o caminho assinado configurado
+
+    statusDigital.textContent = "Encoste o dedo no leitor...";
+    var r = await fetch(PONTE_BIOMETRIA_URL + "/conferir", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(dados.desafio),
+      signal: AbortSignal.timeout(45000),
+    });
+    var veredito = await r.json();
+    if (!veredito.ok) {
+      throw new Error(veredito.erro || "Não consegui conferir a digital.");
+    }
+    campoDesafioNonce.value = veredito.nonce;
+    campoDesafioBateu.value = veredito.bateu ? "1" : "0";
+    campoDesafioScore.value = veredito.score;
+    campoDesafioAssinatura.value = veredito.assinatura;
+    return veredito;
+  }
+
+  async function lerDigitalParaConfirmar() {
+    botaoLerDigital.disabled = true;
+    limparConferencia();
+    statusDigital.textContent = "Preparando a leitura...";
+    try {
+      var porDesafio = await conferirPorDesafio(campoFuncionario.value.trim());
+      if (porDesafio) {
+        statusDigital.textContent = "Digital conferida. Lançando...";
+        formLancamento.submit();
+        return;
+      }
+
+      // Sem o caminho assinado (instalação numa máquina só): manda o
+      // template lido e o próprio servidor compara.
+      statusDigital.textContent = "Encoste o dedo no leitor...";
+      var leitura = await capturarDigital();
+      campoTemplateLido.value = leitura.template;
+      statusDigital.textContent =
+        "Digital lida (qualidade " + leitura.quality + "/100). Conferindo no servidor...";
+      formLancamento.submit();
+    } catch (erro) {
+      limparConferencia();
+      statusDigital.textContent = (erro && erro.message)
+        ? erro.message
+        : "Não consegui ler a digital. Tente de novo.";
+      botaoLerDigital.disabled = false;
+    }
+  }
+
+  botaoLerDigital.addEventListener("click", lerDigitalParaConfirmar);
+
+  function enviarComPin() {
+    if (botaoConfirmarPin.disabled) return;
+    if (campoPin.value.length !== TAMANHO_PIN) {
+      statusPin.textContent = "O PIN tem " + TAMANHO_PIN + " dígitos.";
+      campoPin.focus();
+      return;
+    }
+    if (!blocoPinRepetido.hidden && campoPin.value !== campoPinRepetido.value) {
+      statusPin.textContent = "Os dois PINs não são iguais.";
+      campoPinRepetido.value = "";
+      campoPinRepetido.focus();
+      return;
+    }
+    botaoConfirmarPin.disabled = true;
+    statusPin.textContent = "Lançando...";
+    formLancamento.submit(); // .submit() nativo não redispara o listener acima
+  }
+
+  botaoConfirmarPin.addEventListener("click", enviarComPin);
+  botaoCancelarPin.addEventListener("click", fecharModalPin);
+
+  [campoPin, campoPinRepetido].forEach(function (campo) {
+    campo.addEventListener("keydown", function (evento) {
+      if (evento.key === "Enter") {
+        evento.preventDefault();
+        enviarComPin();
+      }
+    });
+  });
+
+</script>
+{% endblock %}

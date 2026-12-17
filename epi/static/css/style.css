@@ -1,0 +1,593 @@
+/* ==========================================================================
+   Gestão de EPI — folha de estilo base (layout com sidebar fixa à esquerda,
+   no azul-marinho + dourado padrão da empresa (mesma identidade do painel
+   "Controle de Impressoras") + conteúdo que segue o tema claro/escuro
+   escolhido pelo usuário).
+
+   Convenções reaproveitadas por todos os módulos (não mude os nomes):
+     .btn / .btn-primary / .btn-warning / .btn-danger / .btn-secondary / .btn-purple
+     .card, .form-grid, .field, .table-wrap + table, .badge-urgente/atencao/ok
+     .flash + .flash-sucesso/erro
+   Tema claro/escuro do CONTEÚDO via [data-theme] no <html> (alternado por
+   static/js/app.js, persistido em localStorage). A sidebar não muda de cor
+   com o tema — é sempre o azul-marinho da marca, como identidade visual fixa
+   do app (igual --acento-ouro, também fixo nos dois temas).
+   ========================================================================== */
+
+:root {
+  --brand: #1c3f94;
+  --brand-forte: #2851b8;
+  --brand-suave: rgba(28, 63, 148, 0.12);
+
+  --acento-ouro: #f2b33d;
+  --acento-ouro-forte: #d99a22;
+
+  /* Botões utilitários — retunados junto com o rebrand navy+dourado (antes
+     eram cores Flat-UI soltas, iguais nos dois temas, e duas colidiam com a
+     marca nova: o secundário "sky blue" quase se confundia com --brand, e o
+     aviso "âmbar" quase se confundia com --acento-ouro). Cada tom aqui foi
+     validado por script (contraste de texto branco >= 4.5:1 e separação de
+     matiz >= 20° tanto de --brand quanto de --acento-ouro, nos dois temas). */
+  --btn-secundario: #1c6b72;
+  --btn-perigo: #c0293b;
+  --btn-aviso: #b33d0f;
+  --btn-roxo: #6f3caa;
+
+  --sidebar-bg: #0e1b3d;
+  --sidebar-bg-hover: rgba(255, 255, 255, 0.1);
+  --sidebar-ativo-bg: rgba(242, 179, 61, 0.18);
+  --sidebar-texto: rgba(255, 255, 255, 0.82);
+  --sidebar-texto-suave: rgba(255, 255, 255, 0.62);
+  --sidebar-texto-ativo: #ffffff;
+  --sidebar-borda: rgba(255, 255, 255, 0.14);
+
+  --bg: #f1f3f7;
+  --bg-card: #ffffff;
+  --bg-card-alt: #f5f7fa;
+  --texto: #172036;
+  --texto-suave: #5c6675;
+  --borda: #e1e5eb;
+  --sombra: 0 1px 3px rgba(16, 21, 29, 0.08);
+
+  --urgente-bg: #fde3e1;
+  --urgente-texto: #a02c22;
+  --atencao-bg: #fdf0d5;
+  --atencao-texto: #8a5a00;
+  --ok-bg: #e1f6e6;
+  --ok-texto: #157a34;
+  --erro-bg: #fdecea;
+  --erro-borda: #f5c2c0;
+  --erro-texto: #a02c22;
+  --sucesso-bg: #e1f6e6;
+  --sucesso-borda: #b9e6c4;
+  --sucesso-texto: #157a34;
+}
+
+:root[data-theme="dark"] {
+  --brand: #3b63c9;
+  --brand-forte: #4f78e0;
+  --brand-suave: rgba(59, 99, 201, 0.2);
+
+  --btn-secundario: #2a7e86;
+  --btn-perigo: #ce2f49;
+  --btn-aviso: #c04a1b;
+  --btn-roxo: #8b51cd;
+
+  --bg: #0a0e1a;
+  --bg-card: #121a2e;
+  --bg-card-alt: #171f36;
+  --texto: #e8eaf0;
+  --texto-suave: #8e97ac;
+  --borda: #232c44;
+  --sombra: 0 1px 3px rgba(0, 0, 0, 0.5);
+
+  --urgente-bg: #3a1f1e;
+  --urgente-texto: #ff9d92;
+  --atencao-bg: #3a3016;
+  --atencao-texto: #ffd479;
+  --ok-bg: #143323;
+  --ok-texto: #7fe0a0;
+  --erro-bg: #3a1f1e;
+  --erro-borda: #5c2d2b;
+  --erro-texto: #ff9d92;
+  --sucesso-bg: #143323;
+  --sucesso-borda: #1f4a30;
+  --sucesso-texto: #7fe0a0;
+}
+
+* { box-sizing: border-box; }
+
+/* Garante que o atributo HTML "hidden" sempre esconde o elemento, mesmo
+   quando alguma classe do elemento (ex.: .modal-overlay, que usa
+   display:flex pro layout normal) também define "display" — sem isso, a
+   regra de display da classe ganha do "hidden" e o elemento aparece na
+   tela mesmo escondido (foi o caso do modal de confirmação por rosto:
+   abria "sozinho" ao carregar a página, sem passar pelo JS que liga a
+   câmera). Sempre alternar visibilidade via elemento.hidden = true/false,
+   nunca via style.display direto. */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--texto);
+  min-height: 100vh;
+}
+
+a { color: var(--brand-forte); }
+
+/* --- Shell: sidebar fixa + área principal --- */
+.app-shell { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 246px;
+  flex: 0 0 246px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-borda);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; bottom: 0; left: 0;
+  z-index: 40;
+  transition: transform 0.2s ease;
+}
+
+.sidebar .marca {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--sidebar-borda);
+}
+/* O arquivo logo_empresa.png tem bastante margem transparente em volta da
+   marca (canvas quadrado 2000x2000, conteúdo visível só de ~27% a ~73% da
+   altura) — sem esse recorte, o <img> reserva um "quadrado" enorme de
+   espaço vazio no layout mesmo com a marca pequena dentro dele. Aqui a
+   div .logo-crop mostra só a fatia com conteúdo (via overflow:hidden +
+   margin-top negativa), então o espaço reservado no layout já é do
+   tamanho real da marca. */
+.sidebar .marca .logo-crop {
+  height: 40px;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+.sidebar .marca .logo-crop img {
+  height: 86px;
+  width: auto;
+  flex: none;
+  margin-top: -23px;
+}
+.sidebar .marca span {
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sidebar .marca span {
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sidebar nav { flex: 1; overflow-y: auto; padding: 10px 0; }
+.sidebar .grupo-titulo {
+  color: var(--sidebar-texto-suave);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 14px 18px 6px;
+}
+.sidebar a.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  margin: 1px 8px;
+  border-radius: 8px;
+  color: var(--sidebar-texto);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.sidebar a.item .icone-nav { flex: 0 0 auto; width: 18px; height: 18px; opacity: 0.9; }
+.sidebar a.item:hover { background: var(--sidebar-bg-hover); color: #fff; }
+.sidebar a.item.ativo {
+  background: var(--sidebar-ativo-bg);
+  color: var(--sidebar-texto-ativo);
+  font-weight: 700;
+  border-left: 3px solid var(--acento-ouro);
+  padding-left: 15px;
+}
+.sidebar a.item.ativo .icone-nav { opacity: 1; }
+
+.sidebar .rodape-sidebar {
+  border-top: 1px solid var(--sidebar-borda);
+  padding: 14px 18px;
+}
+.sidebar .rodape-sidebar .usuario-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+.sidebar .rodape-sidebar .avatar {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--brand-forte);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.sidebar .rodape-sidebar .usuario-info { min-width: 0; }
+.sidebar .rodape-sidebar .usuario {
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar .rodape-sidebar .usuario-tag {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+.sidebar .rodape-sidebar form { margin-top: 0; }
+.sidebar .rodape-sidebar .logout-link {
+  background: transparent;
+  border: 1px solid var(--sidebar-borda);
+  color: var(--sidebar-texto);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 6px 10px;
+  border-radius: 6px;
+  width: 100%;
+}
+.sidebar .rodape-sidebar .logout-link:hover { border-color: #fff; background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+/* min-width:0 é o que resolve o bug de zoom estranho no mobile: por padrão
+   um item flex nunca encolhe menor que o conteúdo mais largo dele (aqui,
+   uma tabela com texto/botões que não quebram linha) — sem isso, a página
+   inteira ficava mais larga que a tela do celular, e o navegador dava
+   zoom-out forçado pra caber tudo (aparência de "versão de computador"). */
+.area-principal { flex: 1; min-width: 0; margin-left: 246px; display: flex; flex-direction: column; min-height: 100vh; }
+
+.topbar {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--borda);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 22px;
+}
+.topbar .titulo-pagina { font-size: 1.3rem; font-weight: 700; margin: 0; }
+.topbar .subtitulo { color: var(--texto-suave); font-size: 0.82rem; margin: 2px 0 0; }
+.topbar .espaco { flex: 1; }
+.topbar .theme-toggle {
+  background: var(--bg-card-alt);
+  border: 1px solid var(--borda);
+  color: var(--texto);
+  border-radius: 20px;
+  padding: 6px 14px;
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+.botao-menu-mobile {
+  display: none;
+  background: transparent;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 1rem;
+  cursor: pointer;
+  color: var(--texto);
+}
+.fundo-sidebar-mobile { display: none; }
+
+main { max-width: 1280px; width: 100%; min-width: 0; margin: 0 auto; padding: 20px 22px; }
+
+/* --- Tela de login (única página sem sidebar) --- */
+main.main-deslogado {
+  max-width: none;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  background: var(--bg);
+}
+.login-card {
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+  padding: 34px 30px 30px;
+}
+.login-logo { height: 64px; overflow: hidden; display: flex; justify-content: center; margin-bottom: 4px; }
+.login-logo img { height: 140px; width: auto; margin-top: -37px; flex: none; }
+.login-titulo { font-size: 1.3rem; font-weight: 700; margin: 6px 0 2px; }
+.login-subtitulo { color: var(--texto-suave); font-size: 0.8rem; margin: 0 0 22px; letter-spacing: 0.04em; text-transform: uppercase; }
+.login-card .field { text-align: left; }
+.login-botao { width: 100%; margin-top: 8px; height: 42px; }
+
+/* --- Campo de assinatura (canvas) --- */
+/* Fundo sempre branco/papel, traço sempre preto — é literalmente o que vai
+   pro PDF depois, então precisa de contraste bom independente do tema do
+   site (claro/escuro) escolhido no aparelho de quem está assinando. */
+.assinatura-canvas-wrap {
+  background: #ffffff;
+  border: 2px dashed #999;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.assinatura-canvas {
+  display: block;
+  width: 100%;
+  height: 220px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* --- Prévia de câmera/foto (cadastro de rosto) --- */
+.rosto-preview-wrap {
+  background: #111;
+  border-radius: 8px;
+  overflow: hidden;
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 4 / 3;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* object-position joga o corte do object-fit:cover pra cima (ao invés do
+   centro padrão): fotos de rosto — principalmente selfie no celular, bem
+   mais alta que a caixa 4:3 — têm a cabeça perto do topo do quadro, então um
+   corte centralizado cortava a testa/cabelo e sobrava fundo vazio embaixo. */
+.rosto-preview { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.rosto-preview-wrap .texto-suave { padding: 0 12px; text-align: center; }
+
+/* --- Modal de confirmação por rosto (Lançamento) --- */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+}
+.modal-caixa {
+  background: var(--bg-card); border: 1px solid var(--borda); border-radius: 12px;
+  padding: 22px; max-width: 360px; width: 100%; text-align: center; box-shadow: var(--sombra);
+}
+
+/* --- Cards / formulários --- */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  box-shadow: var(--sombra);
+}
+
+.linha-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.linha-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 18px; }
+.linha-graficos .card { margin-bottom: 0; }
+.kpi {
+  background: var(--bg-card);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: var(--sombra);
+}
+.kpi .kpi-rotulo { color: var(--texto-suave); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.kpi .kpi-valor { font-size: 1.9rem; font-weight: 700; margin-top: 6px; }
+.kpi .kpi-nota { color: var(--texto-suave); font-size: 0.78rem; margin-top: 4px; }
+.kpi.kpi-alerta .kpi-valor { color: var(--urgente-texto); }
+.kpi.kpi-atencao .kpi-valor { color: var(--atencao-texto); }
+.kpi.kpi-ok .kpi-valor { color: var(--ok-texto); }
+
+/* --- Gráfico de colunas verticais com eixo (consumo por setor / por EPI) ---
+   Um hue só (o dourado de destaque): a altura carrega a magnitude, não a cor —
+   série única, sem legenda. Rótulo de categoria embaixo de cada coluna,
+   truncado com reticências se for longo (nome completo no title, igual o
+   resto do app já faz em tabela) — mantém o visual limpo sem rotacionar
+   texto. Valor sempre em cima da própria coluna (nunca cortado). */
+.grafico-v { display: flex; align-items: flex-start; gap: 10px; }
+.grafico-v-eixo {
+  position: relative;
+  height: 180px;
+  width: 30px;
+  flex: 0 0 auto;
+}
+.grafico-v-eixo span {
+  position: absolute;
+  right: 4px;
+  left: 0;
+  transform: translateY(50%);
+  font-size: 0.7rem;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.grafico-v-plot { flex: 1; min-width: 0; position: relative; }
+.grafico-v-grade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 180px;
+}
+.grafico-v-grade .linha-grade-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--borda);
+}
+.grafico-v-colunas {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.coluna-grafico {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.coluna-bloco {
+  width: 100%;
+  height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.valor-coluna {
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 4px;
+}
+.barra-v {
+  width: 100%;
+  max-width: 46px;
+  min-height: 3px;
+  background: var(--acento-ouro);
+  border-radius: 4px 4px 0 0;
+  transition: filter 0.15s ease;
+}
+.barra-v:hover { filter: brightness(1.1); }
+.rotulo-coluna {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: var(--texto-suave);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+.nota-grafico { color: var(--texto-suave); font-size: 0.76rem; margin-top: 8px; }
+
+@media (max-width: 640px) {
+  .grafico-v-eixo { width: 24px; }
+  .barra-v { max-width: 30px; }
+}
+
+.form-grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
+.field label { font-size: 0.8rem; font-weight: 600; color: var(--texto-suave); }
+.field input, .field select, .field textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--texto);
+  font-size: 0.95rem;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+/* --- Botões --- */
+.btn {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  color: #fff;
+  background: var(--texto-suave);
+}
+.btn-primary { background: var(--brand); }
+.btn-primary:hover { background: var(--brand-forte); }
+.btn-warning { background: var(--btn-aviso); }
+.btn-danger { background: var(--btn-perigo); }
+.btn-secondary { background: var(--btn-secundario); }
+.btn-purple { background: var(--btn-roxo); }
+.btn-warning:hover, .btn-danger:hover, .btn-secondary:hover, .btn-purple:hover { filter: brightness(1.08); }
+.btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+.btn[disabled], .btn.disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+
+/* --- Tabelas --- */
+.table-wrap { overflow-x: auto; border: 1px solid var(--borda); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; background: var(--bg-card); font-size: 0.9rem; }
+th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+th { background: var(--bg-card-alt); color: var(--texto-suave); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; position: sticky; top: 0; }
+tr:hover td { background: var(--brand-suave); }
+td.acoes { white-space: nowrap; display: flex; gap: 6px; }
+
+.badge { padding: 3px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 600; display: inline-block; }
+.badge-urgente { background: var(--urgente-bg); color: var(--urgente-texto); }
+.badge-atencao { background: var(--atencao-bg); color: var(--atencao-texto); }
+.badge-ok { background: var(--ok-bg); color: var(--ok-texto); }
+
+/* --- Mensagens flash --- */
+.flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 0.9rem; border: 1px solid transparent; }
+.flash-sucesso { background: var(--sucesso-bg); border-color: var(--sucesso-borda); color: var(--sucesso-texto); }
+.flash-erro { background: var(--erro-bg); border-color: var(--erro-borda); color: var(--erro-texto); }
+
+.texto-suave { color: var(--texto-suave); font-size: 0.85rem; }
+
+/* --- Bloco recolhível (<details> com o <summary> fazendo papel de botão) ---
+   Some com o triângulo nativo, que ficaria desenhado dentro do .btn. Precisa
+   das três regras: ::marker vale nos navegadores novos, o
+   ::-webkit-details-marker cobre Safari/WebKit antigo, e o display:inline-block
+   (em vez de list-item) é o que tira o marcador no Firefox. */
+.detalhes-recolhivel > summary { cursor: pointer; display: inline-block; }
+.detalhes-recolhivel > summary::marker { content: ""; }
+.detalhes-recolhivel > summary::-webkit-details-marker { display: none; }
+
+@media (max-width: 900px) {
+  .sidebar { transform: translateX(-100%); }
+  body.sidebar-aberta .sidebar { transform: translateX(0); }
+  body.sidebar-aberta .fundo-sidebar-mobile {
+    display: block;
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 30;
+  }
+  .area-principal { margin-left: 0; }
+  .botao-menu-mobile { display: inline-block; }
+  main { padding: 14px; }
+  .form-grid { flex-direction: column; align-items: stretch; }
+}
+
+/* Caixa de credenciais da cópia de demonstração pública (login.html).
+   Não existe no sistema real. */
+.login-demo {
+  margin-top: 22px;
+  padding: 14px 16px;
+  border: 1px dashed rgba(255, 255, 255, .28);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+}
+.login-demo strong { display: block; margin-bottom: 6px; letter-spacing: .4px; }
+.login-demo p { margin: 2px 0; opacity: .85; }
+.login-demo code { padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .12); font-size: 12.5px; }
+.login-demo-aviso { margin-top: 8px !important; opacity: .6 !important; font-size: 12px; }

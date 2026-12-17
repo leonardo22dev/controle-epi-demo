@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Permissões: {{ usuario.login }}{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <h2 style="margin-top:0;">Permissões: {{ usuario.login }}</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <p>
+      <label>
+        <input type="checkbox" name="is_admin" {% if is_admin_atual %}checked{% endif %}>
+        É administrador (acesso total, ignora a grade abaixo)
+      </label>
+    </p>
+
+    <h3>Permissões por módulo</h3>
+    {% include "usuarios/_grade_permissoes.html" %}
+
+    <button type="submit" class="btn btn-primary" style="margin-top:16px;">Salvar permissões</button>
+  </form>
+</div>
+{% endblock %}

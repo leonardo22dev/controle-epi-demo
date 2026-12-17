@@ -1,0 +1,72 @@
+{# Grade de permissões reutilizada por novo.html e permissoes.html. Espera no
+   contexto: plantas, modulos_planta, modulos_globais, acoes (listas) e
+   permissoes_atuais (dict {"global": {...}, "plantas": {planta: {...}}}).
+
+   Nomes dos campos:
+     - Módulo global (Funcionários):        permg_{modulo}_{acao}
+     - Planta marcada como atribuída:        planta_ativa_{planta}
+     - Módulo dentro de uma planta:          permp_{planta}_{modulo}_{acao}
+   Reconstruídos em _coletar_permissoes() no blueprint. #}
+
+<div class="card" style="background:var(--bg-card-alt);">
+  <h3 style="margin-top:0;">Pessoas (módulo único, vale pra todas as plantas)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Módulo</th>
+          {% for acao in acoes %}<th>{{ acao.upper() }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for modulo in modulos_globais %}
+        <tr>
+          <td>{{ modulo }}</td>
+          {% for acao in acoes %}
+          <td style="text-align:center;">
+            <input type="checkbox" name="permg_{{ modulo }}_{{ acao }}"
+                   {% if permissoes_atuais.get("global", {}).get(modulo, {}).get(acao) %}checked{% endif %}>
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h3>Plantas</h3>
+<p class="texto-suave">Marque "Atribuído a esta planta" pra dar acesso, e escolha o que a pessoa pode fazer em cada módulo NAQUELA planta especificamente.</p>
+
+{% for planta in plantas %}
+  {% set grade_planta = permissoes_atuais.get("plantas", {}).get(planta, {}) %}
+  <div class="card">
+    <label style="font-weight:700; display:flex; align-items:center; gap:8px;">
+      <input type="checkbox" name="planta_ativa_{{ planta }}" {% if planta in permissoes_atuais.get("plantas", {}) %}checked{% endif %}>
+      {{ planta }}
+    </label>
+    <div class="table-wrap" style="margin-top:10px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Módulo</th>
+            {% for acao in acoes %}<th>{{ acao.upper() }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for modulo in modulos_planta %}
+          <tr>
+            <td>{{ modulo }}</td>
+            {% for acao in acoes %}
+            <td style="text-align:center;">
+              <input type="checkbox" name="permp_{{ planta }}_{{ modulo }}_{{ acao }}"
+                     {% if grade_planta.get(modulo, {}).get(acao) %}checked{% endif %}>
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endfor %}

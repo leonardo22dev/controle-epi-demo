@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block titulo %}Painel{% endblock %}
+{% block subtitulo_pagina %}<p class="subtitulo">Olá, {{ current_user.login }}</p>{% endblock %}
+{% block conteudo %}
+
+<div class="card">
+  <form method="get" class="form-grid">
+    <div class="field">
+      <label for="planta">Planta</label>
+      <select id="planta" name="planta" onchange="this.form.submit()">
+        <option value="TODAS" {% if planta_selecionada == "TODAS" %}selected{% endif %}>Todas as minhas plantas</option>
+        {% for p in plantas_visiveis %}
+          <option value="{{ p }}" {% if p == planta_selecionada %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <noscript><button type="submit" class="btn btn-secondary">Filtrar</button></noscript>
+  </form>
+</div>
+
+{% if kpis %}
+<div class="linha-kpis">
+  {% if "funcionarios" in kpis %}
+  <div class="kpi">
+    <div class="kpi-rotulo">Pessoas</div>
+    <div class="kpi-valor">{{ kpis.funcionarios }}</div>
+    <div class="kpi-nota">cadastrados no sistema</div>
+  </div>
+  {% endif %}
+
+  {% if "epis_cadastrados" in kpis %}
+  <div class="kpi">
+    <div class="kpi-rotulo">EPIs cadastrados</div>
+    <div class="kpi-valor">{{ kpis.epis_cadastrados }}</div>
+    <div class="kpi-nota">itens/tamanhos na seleção</div>
+  </div>
+  <div class="kpi {{ 'kpi-atencao' if kpis.estoque_baixo else 'kpi-ok' }}">
+    <div class="kpi-rotulo">Estoque baixo</div>
+    <div class="kpi-valor">{{ kpis.estoque_baixo }}</div>
+    <div class="kpi-nota">itens com saldo ≤ 5</div>
+  </div>
+  {% endif %}
+
+  {% if "entregas_hoje" in kpis %}
+  <div class="kpi">
+    <div class="kpi-rotulo">Entregas hoje</div>
+    <div class="kpi-valor">{{ kpis.entregas_hoje }}</div>
+    <div class="kpi-nota">lançamentos registrados hoje</div>
+  </div>
+  {% endif %}
+
+  {% if "trocas_vencidas" in kpis %}
+  <div class="kpi {{ 'kpi-alerta' if kpis.trocas_vencidas else 'kpi-ok' }}">
+    <div class="kpi-rotulo">EPIs vencidos</div>
+    <div class="kpi-valor">{{ kpis.trocas_vencidas }}</div>
+    <div class="kpi-nota">precisam de troca</div>
+  </div>
+  <div class="kpi {{ 'kpi-atencao' if kpis.trocas_atencao else 'kpi-ok' }}">
+    <div class="kpi-rotulo">Vencendo em breve</div>
+    <div class="kpi-valor">{{ kpis.trocas_atencao }}</div>
+    <div class="kpi-nota">≤ 15 dias</div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if graficos %}
+<div class="linha-graficos">
+  <div class="card">
+    <h2 style="margin-top:0;">Consumo de EPIs por setor</h2>
+    <p class="texto-suave">Quantidade total entregue, somando todos os EPIs, na seleção atual.</p>
+    {% with grafico = graficos.consumo_setor %}
+      {% include "core/_grafico_barras.html" %}
+    {% endwith %}
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0;">Consumo por EPI cadastrado</h2>
+    <p class="texto-suave">Quantidade total entregue de cada EPI cadastrado, na seleção atual.</p>
+    {% with grafico = graficos.consumo_epi %}
+      {% include "core/_grafico_barras.html" %}
+    {% endwith %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0;">Módulos</h2>
+  {% if modulos_visiveis %}
+    <div class="form-grid">
+      {% for modulo, endpoint, rotulo, chave_icone in modulos_visiveis %}
+        <a class="btn btn-primary" href="{{ url_for(endpoint) }}">{{ rotulo }}</a>
+      {% endfor %}
+      {% if current_user.is_admin %}
+        <a class="btn btn-secondary" href="{{ url_for('usuarios.index') }}">Usuários</a>
+      {% endif %}
+    </div>
+  {% else %}
+    <p>Seu usuário não tem acesso a nenhum módulo. Contate um administrador.</p>
+  {% endif %}
+</div>
+{% endblock %}

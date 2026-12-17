@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}Entrada: {{ epi["nome"] }}{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:560px;">
+  <h2 style="margin-top:0;">Entrada: {{ epi["nome"] }}{% if epi["tamanho"] %} - Tam {{ epi["tamanho"] }}{% endif %}</h2>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="quantidade">Qtd</label>
+      <input type="number" id="quantidade" name="quantidade" step="1" min="1" required autofocus>
+    </div>
+    <div class="field">
+      <label for="nf">NF</label>
+      <input type="text" id="nf" name="nf">
+    </div>
+    <div class="field">
+      <label for="data">Data</label>
+      <input type="date" id="data" name="data" value="{{ data_hoje_iso }}">
+    </div>
+    <div class="field" style="justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary">Confirmar</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Últimas entradas</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Data</th><th>Qtd</th><th>NF</th></tr>
+      </thead>
+      <tbody>
+        {% for h in ultimas %}
+        <tr>
+          <td>{{ h["data_entrada"] }}</td>
+          <td>{{ h["qtd_entrada"] }}</td>
+          <td>{{ h["nf"] }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="texto-suave">Nenhuma entrada registrada ainda.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<p><a href="{{ url_for('estoque.index', planta=epi['planta']) }}">&laquo; Voltar para o estoque</a></p>
+{% endblock %}

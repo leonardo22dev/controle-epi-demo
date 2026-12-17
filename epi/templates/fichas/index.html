@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% set pode_gerar = current_user.tem_permissao("FICHAS EPI", "editar") %}
+{% block titulo %}Fichas EPI{% endblock %}
+{% block conteudo %}
+
+{% if not pode_gerar %}
+  <div class="card">
+    <p class="texto-suave" style="margin:0;">
+      Você tem permissão apenas para visualizar este módulo. Para gerar fichas em
+      PDF é necessária a permissão de <strong>editar</strong> em FICHAS EPI.
+    </p>
+  </div>
+{% else %}
+
+<div class="card">
+  <h2 style="margin-top:0;">Ficha individual</h2>
+  <p class="texto-suave" style="margin-top:0;">
+    Gera a Ficha de EPI (NR-06) de um funcionário em PDF. Deixe o período em
+    branco para incluir todas as entregas já registradas.
+  </p>
+
+  <form method="post" action="{{ url_for('fichas.individual') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-grid">
+      <div class="field" style="min-width:min(320px, 100%);">
+        <label for="funcionario">Funcionário (digite para buscar)</label>
+        <input type="text" id="funcionario" name="funcionario" list="lista-funcionarios"
+               autocomplete="off" required placeholder="Digite o nome do funcionário...">
+        <datalist id="lista-funcionarios">
+          {% for nome in nomes %}
+            <option value="{{ nome }}">
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="field" style="min-width:min(220px, 100%);">
+        <label for="periodo-vinculo">Período (readmissão)</label>
+        <select id="periodo-vinculo">
+          <option value="">Todas as entregas</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="data_ini">Data inicial</label>
+        <input type="date" id="data_ini" name="data_ini">
+      </div>
+      <div class="field">
+        <label for="data_fim">Data final</label>
+        <input type="date" id="data_fim" name="data_fim">
+      </div>
+      <div class="field">
+        <label for="planta">Planta</label>
+        <select id="planta" name="planta">
+          <option value="TODAS (GERAL)">TODAS (GERAL)</option>
+          {% for p in plantas %}
+            <option value="{{ p }}">{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field" style="justify-content:flex-end;">
+        <button type="submit" class="btn btn-primary">Gerar ficha (PDF)</button>
+      </div>
+    </div>
+  </form>
+
+  {% if not nomes %}
+    <p class="texto-suave" style="margin-bottom:0;">
+      Nenhum funcionário cadastrado ainda — cadastre na aba FUNCIONÁRIOS antes de gerar fichas.
+    </p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Fichas em lote</h2>
+  <p class="texto-suave" style="margin-top:0;">
+    Gera de uma vez a ficha de todos os funcionários que tenham entregas no
+    período e na planta escolhidos, e devolve tudo num arquivo ZIP. Quem não
+    tiver nenhuma entrega é ignorado.
+  </p>
+
+  <form method="post" action="{{ url_for('fichas.lote') }}"
+        data-confirmar="Gerar as fichas de todos os funcionários com entregas no período? Pode demorar alguns instantes.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="lote_data_ini">Data inicial</label>
+        <input type="date" id="lote_data_ini" name="data_ini">
+      </div>
+      <div class="field">
+        <label for="lote_data_fim">Data final</label>
+        <input type="date" id="lote_data_fim" name="data_fim">
+      </div>
+      <div class="field">
+        <label for="lote_planta">Planta</label>
+        <select id="lote_planta" name="planta">
+          <option value="TODAS (GERAL)">TODAS (GERAL)</option>
+          {% for p in plantas %}
+            <option value="{{ p }}">{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field" style="justify-content:flex-end;">
+        <button type="submit" class="btn btn-secondary">Gerar lote (ZIP)</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block script_extra %}
+{% if pode_gerar %}
+<script>
+  // Vínculos de cada pessoa (histórico de admissão/desligamento) — ao digitar
+  // um nome que já foi desligado e readmitido, o select de período mostra
+  // cada passagem separada, e escolher uma preenche data inicial/final
+  // sozinho (continuam editáveis manualmente depois, se precisar ajustar).
+  var vinculosPorNome = {{ vinculos_por_nome | tojson }};
+
+  function dataBrParaIso(dataBr) {
+    if (!dataBr) return "";
+    var partes = dataBr.split("/");
+    if (partes.length !== 3) return "";
+    return partes[2] + "-" + partes[1] + "-" + partes[0];
+  }
+
+  var campoFuncionarioFicha = document.getElementById("funcionario");
+  var seletorPeriodo = document.getElementById("periodo-vinculo");
+  var campoDataIni = document.getElementById("data_ini");
+  var campoDataFim = document.getElementById("data_fim");
+
+  function atualizarOpcoesPeriodo() {
+    var vinculos = vinculosPorNome[campoFuncionarioFicha.value] || [];
+    seletorPeriodo.innerHTML = '<option value="">Todas as entregas</option>';
+    if (vinculos.length <= 1) return; // só 1 período = não há o que separar
+    vinculos.forEach(function (v, indice) {
+      var rotulo = v.data_admissao + " até " + (v.data_desligamento || "atual");
+      var opcao = document.createElement("option");
+      opcao.value = indice;
+      opcao.textContent = rotulo;
+      seletorPeriodo.appendChild(opcao);
+    });
+  }
+
+  seletorPeriodo.addEventListener("change", function () {
+    var vinculos = vinculosPorNome[campoFuncionarioFicha.value] || [];
+    var v = vinculos[seletorPeriodo.value];
+    if (!v) { campoDataIni.value = ""; campoDataFim.value = ""; return; }
+    campoDataIni.value = dataBrParaIso(v.data_admissao);
+    campoDataFim.value = v.data_desligamento ? dataBrParaIso(v.data_desligamento) : "";
+  });
+
+  campoFuncionarioFicha.addEventListener("input", atualizarOpcoesPeriodo);
+  campoFuncionarioFicha.addEventListener("change", atualizarOpcoesPeriodo);
+</script>
+{% endif %}
+{% endblock %}

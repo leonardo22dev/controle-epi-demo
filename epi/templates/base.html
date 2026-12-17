@@ -1,0 +1,92 @@
+{%- import "_icones.html" as icones -%}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Gestão de EPI{% endblock %} - NR-06</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  <meta name="theme-color" content="#0e1b3d">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script>
+    (function () {
+      var tema = localStorage.getItem("epi-tema") || "dark";
+      document.documentElement.setAttribute("data-theme", tema);
+    })();
+  </script>
+</head>
+<body>
+{% if current_user.is_authenticated %}
+  <div class="app-shell">
+    <div class="fundo-sidebar-mobile" onclick="fecharMenuMobile()"></div>
+    <aside class="sidebar">
+      <div class="marca">
+        <div class="logo-crop">
+          <img src="{{ url_for('static', filename='img/logo_empresa.png') }}" alt="Logo" onerror="this.parentElement.style.display='none'">
+        </div>
+        <span>GESTÃO DE EPI NR-06</span>
+      </div>
+      <nav>
+        <div class="grupo-titulo">Módulos</div>
+        <a href="{{ url_for('core.index') }}" class="item {{ 'ativo' if request.endpoint == 'core.index' else '' }}">{{ icones.icone("painel") }}Painel</a>
+        {% for modulo, endpoint, rotulo, chave_icone in nav_items %}
+          {% if current_user.tem_permissao(modulo, "ver") %}
+            <a href="{{ url_for(endpoint) }}" class="item {{ 'ativo' if request.blueprint == endpoint.split('.')[0] else '' }}">{{ icones.icone(chave_icone) }}{{ rotulo }}</a>
+          {% endif %}
+        {% endfor %}
+        {% if current_user.is_admin %}
+          <div class="grupo-titulo">Administração</div>
+          <a href="{{ url_for('usuarios.index') }}" class="item {{ 'ativo' if request.blueprint == 'usuarios' and request.endpoint != 'usuarios.log' else '' }}">{{ icones.icone("usuarios") }}Usuários</a>
+          <a href="{{ url_for('usuarios.log') }}" class="item {{ 'ativo' if request.endpoint == 'usuarios.log' else '' }}">{{ icones.icone("log") }}Log de auditoria</a>
+        {% endif %}
+      </nav>
+      <div class="rodape-sidebar">
+        <div class="usuario-card">
+          <div class="avatar">{{ current_user.login[0] | upper }}</div>
+          <div class="usuario-info">
+            <div class="usuario">{{ current_user.login }}</div>
+            <div class="usuario-tag">{{ "Administrador" if current_user.is_admin else "Usuário" }}</div>
+          </div>
+        </div>
+        <form action="{{ url_for('auth.logout') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="logout-link">Sair</button>
+        </form>
+      </div>
+    </aside>
+
+    <div class="area-principal">
+      <div class="topbar">
+        <button type="button" class="botao-menu-mobile" onclick="abrirMenuMobile()">☰</button>
+        <div>
+          <p class="titulo-pagina">{{ self.titulo() }}</p>
+          {% block subtitulo_pagina %}{% endblock %}
+        </div>
+        <div class="espaco"></div>
+        <button type="button" class="theme-toggle" id="botao-tema" onclick="alternarTema()">Modo escuro</button>
+      </div>
+      <main>
+{% else %}
+  <main class="main-deslogado">
+{% endif %}
+        {% with mensagens = get_flashed_messages(with_categories=true) %}
+          {% if mensagens %}
+            {% for categoria, mensagem in mensagens %}
+              <div class="flash flash-{{ categoria }}">{{ mensagem }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block conteudo %}{% endblock %}
+      </main>
+{% if current_user.is_authenticated %}
+    </div>
+  </div>
+{% endif %}
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block script_extra %}{% endblock %}
+</body>
+</html>

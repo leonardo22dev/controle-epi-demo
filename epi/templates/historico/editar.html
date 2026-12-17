@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Editar Lançamento{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:560px;">
+  <h2 style="margin-top:0;">Editar Lançamento</h2>
+  <p class="texto-suave">
+    EPI: <strong>{{ lancamento["epi_nome"] }}</strong>
+    (CA {{ lancamento["ca"] }}{% if lancamento["tamanho"] %}, Tam {{ lancamento["tamanho"] }}{% endif %})
+    &mdash; {{ lancamento["planta"] }}
+  </p>
+
+  <form method="post" class="form-grid" style="flex-direction:column; align-items:stretch;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="data">Data</label>
+      <input type="date" id="data" name="data" value="{{ data_valor_iso }}" required>
+    </div>
+    <div class="field">
+      <label for="funcionario">Pessoa</label>
+      <input type="text" id="funcionario" name="funcionario" value="{{ lancamento['funcionario'] }}" required>
+    </div>
+    <div class="field">
+      <label for="setor">Setor</label>
+      <input type="text" id="setor" name="setor" value="{{ lancamento['setor'] }}" required>
+    </div>
+    <div class="field">
+      <label for="quantidade">Quantidade</label>
+      <input type="number" id="quantidade" name="quantidade" step="1" value="{{ lancamento['qtd_entregue'] }}" required>
+    </div>
+    <div class="field" style="flex-direction:row; gap:8px;">
+      <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+      <a href="{{ url_for('historico.index') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

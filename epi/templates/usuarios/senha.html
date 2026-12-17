@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Redefinir senha: {{ usuario.login }}{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:420px;">
+  <h2 style="margin-top:0;">Redefinir senha: {{ usuario.login }}</h2>
+  <form method="post" class="form-grid" style="flex-direction:column; align-items:stretch;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="senha">Nova senha para {{ usuario.login }}</label>
+      <input type="password" id="senha" name="senha" required autofocus>
+    </div>
+    <button type="submit" class="btn btn-primary" style="margin-top:10px;">Salvar</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block titulo %}Pessoas{% endblock %}
+{% block conteudo %}
+
+{% if current_user.tem_permissao("FUNCIONÁRIOS", "editar") %}
+<div class="card">
+  <h2 style="margin-top:0;">+ Cadastrar pessoa</h2>
+  <form method="post" action="{{ url_for('funcionarios.novo') }}" id="form-novo-funcionario">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="template" id="campo-template-novo">
+    <div class="form-grid">
+      <div class="field">
+        <label for="nome">Nome</label>
+        <input type="text" id="nome" name="nome" required>
+      </div>
+      <div class="field">
+        <label for="funcao">Função</label>
+        <input type="text" id="funcao" name="funcao">
+      </div>
+      <div class="field">
+        <label for="setor">Setor</label>
+        <input type="text" id="setor" name="setor">
+      </div>
+      <div class="field">
+        <label for="data_admissao">Data de admissão</label>
+        <input type="date" id="data_admissao" name="data_admissao">
+      </div>
+    </div>
+
+    <div class="field" style="margin-top:12px; border:1px solid var(--borda, #333); border-radius:8px; padding:12px; max-width:520px;">
+      <label for="planta_cadastro_novo">Planta onde o cadastro está sendo feito</label>
+      <select id="planta_cadastro_novo" name="planta_cadastro">
+        {% for p in plantas %}
+          <option value="{{ p }}">{{ p }}</option>
+        {% endfor %}
+      </select>
+
+      <div style="margin-top:10px;">
+        <button type="button" id="botao-capturar-novo" class="btn btn-secondary btn-sm">Capturar digital no leitor</button>
+        <span id="status-captura-novo" class="texto-suave" style="margin-left:8px;"></span>
+      </div>
+
+      <label style="display:flex; gap:8px; align-items:flex-start; font-weight:normal; margin-top:10px;" id="linha-consentimento-novo">
+        <input type="checkbox" name="consentimento" id="consentimento-novo" style="margin-top:3px;">
+        <span>
+          Confirmo que a pessoa foi informada de que sua digital será coletada e armazenada
+          para fins de identificação no lançamento de EPI, conforme a LGPD, e consentiu com essa coleta.
+        </span>
+      </label>
+    </div>
+
+    <button type="submit" class="btn btn-primary" style="margin-top:12px;">+ Cadastrar</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Importar Excel</h2>
+  <p class="texto-suave">
+    Colunas aceitas: Nome, Função, Setor, Data de Admissão (opcional).
+    <a href="{{ url_for('funcionarios.modelo_excel') }}">Baixar modelo da planilha</a>.
+  </p>
+  <form method="post" action="{{ url_for('funcionarios.importar') }}" enctype="multipart/form-data" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="arquivo">Arquivo (.xlsx/.xls)</label>
+      <input type="file" id="arquivo" name="arquivo" accept=".xlsx,.xls" required>
+    </div>
+    <button type="submit" class="btn btn-secondary">Importar Excel</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <form method="get" action="{{ url_for('funcionarios.index') }}" class="form-grid">
+    <div class="field">
+      <label for="busca">Pesquisar pessoa</label>
+      <input type="text" id="busca" name="busca" value="{{ busca }}" placeholder="Filtrar pesquisar pessoa...">
+    </div>
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+    <a href="{{ url_for('funcionarios.exportar', busca=busca) }}" class="btn btn-secondary" style="margin-left:auto;">Exportar Excel</a>
+    <a href="{{ url_for('funcionarios.biometria_vinculos') }}" class="btn btn-secondary">Digitais (IdBioTeste)</a>
+    <a href="{{ url_for('funcionarios.desligados') }}" class="btn btn-secondary">Ver desligados</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nome</th>
+          <th>Função</th>
+          <th>Setor</th>
+          <th>Admissão</th>
+          <th>Digital</th>
+          <th>Rosto</th>
+          <th>Assinatura</th>
+          <th>PIN</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in funcionarios %}
+        <tr>
+          <td>{{ f["id"] }}</td>
+          <td>{{ f["nome"] }}</td>
+          <td>{{ f["funcao"] }}</td>
+          <td>{{ f["setor"] }}</td>
+          <td>{{ f["data_admissao"] or "-" }}</td>
+          <td>{{ "Cadastrada" if f["tem_biometria"] else "-" }}</td>
+          <td>{{ "Cadastrado" if f["tem_rosto"] else "-" }}</td>
+          <td>{{ "Assinada" if f["tem_assinatura"] else "-" }}</td>
+          <td>
+            {% if f["pin_bloqueado"] %}
+              <span class="badge badge-urgente">Bloqueado</span>
+            {% elif f["tem_pin"] %}
+              <span class="badge badge-ok">Criado</span>
+            {% else %}
+              <span class="texto-suave">cria na 1ª entrega</span>
+            {% endif %}
+          </td>
+          <td class="acoes">
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('funcionarios.historico', funcionario_id=f['id']) }}">Histórico</a>
+            {% if current_user.tem_permissao("FUNCIONÁRIOS", "editar") %}
+            <a class="btn btn-warning btn-sm" href="{{ url_for('funcionarios.editar', funcionario_id=f['id']) }}">Editar</a>
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('funcionarios.biometria', funcionario_id=f['id']) }}">Digital</a>
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('funcionarios.rosto', funcionario_id=f['id']) }}">Rosto</a>
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('funcionarios.assinatura', funcionario_id=f['id']) }}">Assinatura</a>
+            {% if f["tem_pin"] %}
+            <form method="post" action="{{ url_for('funcionarios.pin_redefinir', funcionario_id=f['id'], busca=busca) }}"
+                  style="display:inline; margin:0;"
+                  data-confirmar="Apagar o PIN de {{ f['nome'] }}? Ele vai criar um PIN novo na próxima entrega.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-warning btn-sm">Redefinir PIN</button>
+            </form>
+            {% endif %}
+            <a class="btn btn-danger btn-sm" href="{{ url_for('funcionarios.desligar', funcionario_id=f['id']) }}">Desligar</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" class="texto-suave">Nenhuma pessoa encontrada.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block script_extra %}
+{% if current_user.tem_permissao("FUNCIONÁRIOS", "editar") %}
+<script src="{{ url_for('static', filename='js/biometria.js') }}"></script>
+<script>
+  var botaoCapturarNovo = document.getElementById("botao-capturar-novo");
+  var statusCapturaNovo = document.getElementById("status-captura-novo");
+  var campoTemplateNovo = document.getElementById("campo-template-novo");
+  var consentimentoNovo = document.getElementById("consentimento-novo");
+
+  ponteBiometriaDisponivel().then(function (disponivel) {
+    if (!disponivel) {
+      botaoCapturarNovo.disabled = true;
+      statusCapturaNovo.textContent = "Leitor não encontrado neste PC.";
+    }
+  });
+
+  botaoCapturarNovo.addEventListener("click", function () {
+    botaoCapturarNovo.disabled = true;
+    statusCapturaNovo.textContent = "Aguardando leitura no leitor...";
+    capturarDigital()
+      .then(function (resultado) {
+        campoTemplateNovo.value = resultado.template;
+        var aviso = resultado.quality < 40 ? " Qualidade baixa — considere capturar de novo, firmando bem o dedo." : "";
+        statusCapturaNovo.textContent = "Digital capturada (qualidade " + resultado.quality + "/100)." + aviso + " Confirme o consentimento abaixo antes de cadastrar.";
+      })
+      .catch(function (erro) {
+        statusCapturaNovo.textContent = erro.message;
+      })
+      .finally(function () {
+        botaoCapturarNovo.disabled = false;
+      });
+  });
+
+  document.getElementById("form-novo-funcionario").addEventListener("submit", function (evento) {
+    if (campoTemplateNovo.value && !consentimentoNovo.checked) {
+      evento.preventDefault();
+      statusCapturaNovo.textContent = "Confirme o consentimento antes de cadastrar com digital.";
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

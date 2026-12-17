@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Ajuste de Saldo: {{ epi["nome"] }}{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:480px;">
+  <h2 style="margin-top:0;">Ajuste de Saldo: {{ epi["nome"] }}{% if epi["tamanho"] %} - Tam {{ epi["tamanho"] }}{% endif %}</h2>
+  <form method="post" class="form-grid" style="flex-direction:column; align-items:stretch;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="quantidade">Quantidade para RETIRAR</label>
+      <input type="number" id="quantidade" name="quantidade" step="1" required autofocus>
+    </div>
+    <div style="display:flex; gap:10px; margin-top:10px;">
+      <button type="submit" class="btn btn-danger">Confirmar Retirada</button>
+      <a href="{{ url_for('estoque.index', planta=epi['planta']) }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

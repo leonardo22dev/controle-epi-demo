@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sem conexão - Gestão de EPI</title>
+<style>
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #0a0e1a; color: #e8eaf0; font-family: "Segoe UI", Arial, sans-serif;
+    text-align: center; padding: 20px;
+  }
+  .cartao { max-width: 360px; }
+  h1 { font-size: 1.2rem; margin-bottom: 8px; }
+  p { color: #8e97ac; font-size: 0.9rem; line-height: 1.5; }
+  button {
+    margin-top: 16px; background: #3b63c9; color: #fff; border: none; border-radius: 8px;
+    padding: 10px 22px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  }
+  button:hover { background: #4f78e0; }
+</style>
+</head>
+<body>
+  <div class="cartao">
+    <h1>Sem conexão com a internet</h1>
+    <p>Não consegui falar com o servidor agora. Confira sua conexão e tente de novo — os dados do sistema (estoque, pessoas, lançamentos) ficam sempre no servidor, então nada é perdido.</p>
+    <button onclick="location.reload()">Tentar de novo</button>
+  </div>
+</body>
+</html>

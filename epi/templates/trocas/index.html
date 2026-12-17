@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block titulo %}Trocas{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <h2 style="margin-top:0;">Trocas — EPIs vencidos ou próximos do vencimento</h2>
+  <form method="get" class="form-grid">
+    <div class="field">
+      <label for="nome">Nome</label>
+      <input type="text" id="nome" name="nome" value="{{ filtro_nome }}">
+    </div>
+    <div class="field">
+      <label for="epi">EPI</label>
+      <input type="text" id="epi" name="epi" value="{{ filtro_epi }}">
+    </div>
+    <div class="field">
+      <label for="planta">Planta</label>
+      <select id="planta" name="planta">
+        <option value="TODAS" {% if filtro_planta == "TODAS" %}selected{% endif %}>TODAS</option>
+        {% for p in plantas %}
+          <option value="{{ p }}" {% if filtro_planta == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+    <a class="btn btn-secondary" style="margin-left:auto;"
+       href="{{ url_for('trocas.exportar', nome=filtro_nome, epi=filtro_epi, planta=filtro_planta) }}">Exportar Excel</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>NOME</th>
+          <th>EPI</th>
+          <th>ÚLTIMA ENTREGA</th>
+          <th>ORIGEM DA DATA</th>
+          <th>VENCIMENTO</th>
+          <th>RESTANTE (DIAS)</th>
+          <th>STATUS</th>
+          <th>PLANTA</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for linha in linhas %}
+        <tr>
+          <td>{{ linha.funcionario }}</td>
+          <td>{{ linha.epi }}</td>
+          <td>{{ linha.ultima_entrega }}</td>
+          {# "Planilha" = data que veio do controle antigo da planta, não de um
+             lançamento feito aqui — por isso não tem ficha nem comprovante. #}
+          <td class="texto-suave">{{ linha.origem }}</td>
+          <td>{{ linha.vencimento }}</td>
+          <td>{{ linha.restante }}</td>
+          <td><span class="badge {{ linha.badge }}">{{ linha.status }}</span></td>
+          <td>{{ linha.planta }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="texto-suave" style="text-align:center;">Nenhum registro encontrado.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

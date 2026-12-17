@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Readmitir pessoa{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:480px;">
+  <h2 style="margin-top:0;">Readmitir {{ funcionario["nome"] }}</h2>
+  <p class="texto-suave">
+    Isso conta como um novo vínculo — informe a data de admissão desta nova passagem.
+    As entregas de EPI de antes do desligamento anterior continuam no histórico, mas a
+    Ficha de EPI gerada a partir de agora passa a separar os períodos.
+  </p>
+  <details class="detalhes-recolhivel">
+    <summary class="btn btn-secondary btn-sm">
+      Ver admissões anteriores{% if vinculos %} ({{ vinculos | length }}){% endif %}
+    </summary>
+    {% if vinculos %}
+      <div class="table-wrap" style="margin-top:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Admissão</th>
+              <th>Desligamento</th>
+              <th>Tempo na empresa</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in vinculos %}
+            <tr>
+              <td>{{ v["data_admissao"] or "-" }}</td>
+              <td>{{ v["data_desligamento"] or "em aberto" }}</td>
+              <td>{{ v["duracao"] or "-" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="texto-suave" style="margin:10px 0 0;">
+        Nenhuma passagem registrada para essa pessoa.
+      </p>
+    {% endif %}
+  </details>
+
+  <form method="post" class="form-grid" style="flex-direction:column; align-items:stretch; margin-top:16px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="data_admissao">Data de admissão (nova)</label>
+      <input type="date" id="data_admissao" name="data_admissao" value="{{ data_hoje_iso }}" required>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button type="submit" class="btn btn-primary">Confirmar readmissão</button>
+      <a class="btn btn-secondary" href="{{ url_for('funcionarios.desligados') }}">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

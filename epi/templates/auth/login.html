@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Login{% endblock %}
+{% block conteudo %}
+<div class="card login-card">
+  <div class="login-logo">
+    <img src="{{ url_for('static', filename='img/logo_empresa.png') }}" alt="Logo" onerror="this.parentElement.style.display='none'">
+  </div>
+  <h1 class="login-titulo">Gestão de EPI</h1>
+  <p class="login-subtitulo">NR-06</p>
+  <form method="post" class="form-grid" style="flex-direction:column; align-items:stretch;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="login">Usuário</label>
+      <input type="text" id="login" name="login" autofocus required autocomplete="username">
+    </div>
+    <div class="field">
+      <label for="senha">Senha</label>
+      <input type="password" id="senha" name="senha" required autocomplete="current-password">
+    </div>
+    <button type="submit" class="btn btn-primary login-botao">Entrar</button>
+  </form>
+  {# Caixa que só existe na cópia de demonstração pública: sem ela, quem abre
+     o link cai numa tela de login sem ter como entrar. O sistema de verdade
+     não tem este bloco. #}
+  <div class="login-demo">
+    <strong>Demonstração &mdash; dados fictícios</strong>
+    <p>Usuário <code>admin</code> &middot; senha <code>demo1234</code></p>
+    <p>Operadores de uma planta só: <code>almox.matriz</code>, <code>almox.filial02</code>,
+       <code>almox.filial03</code> &middot; mesma senha</p>
+    <p>PIN de confirmação de recebimento, qualquer pessoa: <code>2468</code></p>
+    <p class="login-demo-aviso">Tudo aqui é inventado &mdash; nomes, CAs, notas fiscais e entregas.
+       O banco volta ao estado inicial sozinho a cada reinício.</p>
+  </div>
+</div>
+{% endblock %}

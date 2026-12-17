@@ -1,0 +1,39 @@
+{# Gráfico de colunas verticais com eixo/grade, reutilizável. Espera no
+   contexto: `grafico` (dict {"itens": [{"rotulo","valor","percentual"}],
+   "eixo": [{"valor","percentual"}], "tem_mais": bool}). `percentual` é
+   sempre em relação ao topo do eixo (0-100), usado aqui como altura da
+   coluna / posição da linha de grade a partir da base. #}
+{% if grafico.itens %}
+{% set n = grafico.itens | length %}
+<div class="grafico-v">
+  <div class="grafico-v-eixo">
+    {% for tick in grafico.eixo %}
+      <span style="bottom: {{ tick.percentual }}%;">{{ tick.valor }}</span>
+    {% endfor %}
+  </div>
+  <div class="grafico-v-plot">
+    <div class="grafico-v-grade" aria-hidden="true">
+      {% for tick in grafico.eixo %}
+        <div class="linha-grade-h" style="bottom: {{ tick.percentual }}%;"></div>
+      {% endfor %}
+    </div>
+    <div class="grafico-v-colunas">
+      {% for item in grafico.itens %}
+      <div class="coluna-grafico">
+        <div class="coluna-bloco">
+          <div class="valor-coluna">{{ item.valor }}</div>
+          <div class="barra-v" style="height: {{ item.percentual }}%;"
+               title="{{ item.rotulo }}: {{ item.valor }} unidade(s) entregues"></div>
+        </div>
+        <div class="rotulo-coluna" title="{{ item.rotulo }}">{{ item.rotulo }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% if grafico.tem_mais %}
+<p class="nota-grafico">Mostrando os {{ n }} maiores — veja o Histórico para a lista completa.</p>
+{% endif %}
+{% else %}
+<p class="texto-suave">Nenhuma entrega registrada na seleção atual.</p>
+{% endif %}

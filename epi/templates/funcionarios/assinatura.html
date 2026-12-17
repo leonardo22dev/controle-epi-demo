@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Assinatura — {{ funcionario["nome"] }}{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:520px;">
+  <h2 style="margin-top:0;">Assinatura de {{ funcionario["nome"] }}</h2>
+
+  {% if assinatura_atual %}
+    <p class="texto-suave">
+      Assinatura coletada em {{ assinatura_atual["data_assinatura"] }}. Já é usada automaticamente em toda
+      Ficha de EPI impressa para {{ funcionario["nome"] }}. Assinar de novo abaixo substitui a atual.
+    </p>
+    <form method="post" action="{{ url_for('funcionarios.assinatura_remover', funcionario_id=funcionario['id']) }}"
+          data-confirmar="Remover a assinatura de {{ funcionario['nome'] }}?" style="margin-bottom:16px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-danger btn-sm">Remover assinatura</button>
+    </form>
+  {% else %}
+    <p class="texto-suave">{{ funcionario["nome"] }} ainda não assinou.</p>
+  {% endif %}
+
+  {% if not funcionario["ativo"] %}
+    <p class="texto-suave">Pessoa desligada — não é possível coletar assinatura.</p>
+    <a class="btn btn-secondary" href="{{ url_for('funcionarios.index') }}">Voltar</a>
+  {% else %}
+    <p class="texto-suave">
+      Entregue o celular/tablet para {{ funcionario["nome"] }} assinar no campo abaixo, com o dedo.
+    </p>
+    <form method="post" id="form-assinatura">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="imagem" id="campo-imagem-assinatura">
+
+      <div class="field">
+        <label for="canvas-assinatura">Assine aqui</label>
+        <div class="assinatura-canvas-wrap">
+          <canvas id="canvas-assinatura" class="assinatura-canvas"></canvas>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button type="button" id="botao-limpar-assinatura" class="btn btn-secondary">Limpar</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;">Salvar assinatura</button>
+        <a class="btn btn-secondary" href="{{ url_for('funcionarios.index') }}">Cancelar</a>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block script_extra %}
+<script src="{{ url_for('static', filename='js/assinatura.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block titulo %}Rosto — {{ funcionario["nome"] }}{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:520px;">
+  <h2 style="margin-top:0;">Rosto de {{ funcionario["nome"] }}</h2>
+
+  {% if cadastro %}
+    <p class="texto-suave">
+      Rosto cadastrado em {{ cadastro["data_cadastro"] }}. Já é usado automaticamente na identificação por
+      câmera no Lançamento. Capturar um novo abaixo substitui o atual.
+    </p>
+    {% if cadastro["foto"] %}
+      <img src="{{ cadastro['foto'] }}" alt="Foto cadastrada" style="max-width:140px; border-radius:8px; border:1px solid var(--borda); margin-bottom:12px;">
+    {% endif %}
+    <form method="post" action="{{ url_for('funcionarios.rosto_remover', funcionario_id=funcionario['id']) }}"
+          data-confirmar="Remover o rosto cadastrado de {{ funcionario['nome'] }}?" style="margin-bottom:16px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-danger btn-sm">Remover rosto cadastrado</button>
+    </form>
+  {% else %}
+    <p class="texto-suave">Nenhum rosto cadastrado ainda para esta pessoa.</p>
+  {% endif %}
+
+  <form method="post" id="form-rosto" style="display:flex; flex-direction:column; gap:14px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="descritor" id="campo-descritor">
+    <input type="hidden" name="foto" id="campo-foto">
+
+    <div class="field" style="border:1px solid var(--borda, #333); border-radius:8px; padding:12px;">
+      <div class="rosto-preview-wrap">
+        <video id="video-rosto" class="rosto-preview" autoplay playsinline muted hidden></video>
+        <img id="foto-rosto" class="rosto-preview" alt="Prévia da foto" hidden>
+        <span id="rosto-placeholder" class="texto-suave">Nenhuma foto ainda</span>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+        <button type="button" id="botao-ligar-camera" class="btn btn-secondary btn-sm">Ligar câmera</button>
+        <button type="button" id="botao-virar-camera" class="btn btn-secondary btn-sm" hidden>Virar câmera</button>
+        <button type="button" id="botao-tirar-foto" class="btn btn-secondary btn-sm" disabled>Tirar foto</button>
+        <label class="btn btn-secondary btn-sm" style="margin:0; cursor:pointer;">
+          Escolher arquivo
+          <input type="file" id="campo-arquivo-foto" accept="image/*" capture="user" style="display:none;">
+        </label>
+      </div>
+      <span id="status-rosto" class="texto-suave" style="display:block; margin-top:8px;"></span>
+    </div>
+
+    <div class="field" style="border:1px solid var(--borda, #333); border-radius:8px; padding:12px;">
+      <label style="display:flex; gap:8px; align-items:flex-start; font-weight:normal;">
+        <input type="checkbox" name="consentimento" id="consentimento" required style="margin-top:3px;">
+        <span>
+          Confirmo que {{ funcionario["nome"] }} foi informado(a) de que sua imagem facial será coletada e
+          armazenada para fins de identificação no lançamento de EPI, conforme a Lei Geral de Proteção de
+          Dados (LGPD), e consentiu com essa coleta. O cadastro pode ser removido a qualquer momento, e é
+          apagado automaticamente caso a pessoa seja desligada.
+        </span>
+      </label>
+    </div>
+
+    <div style="display:flex; gap:8px;">
+      <button type="submit" id="botao-salvar-rosto" class="btn btn-primary" disabled>Salvar rosto</button>
+      <a class="btn btn-secondary" href="{{ url_for('funcionarios.index') }}">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block script_extra %}
+<script src="{{ url_for('static', filename='js/vendor/face-api.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/rosto.js') }}"></script>
+<script>
+  var videoRosto = document.getElementById("video-rosto");
+  var fotoRosto = document.getElementById("foto-rosto");
+  var placeholder = document.getElementById("rosto-placeholder");
+  var botaoLigarCamera = document.getElementById("botao-ligar-camera");
+  var botaoVirarCamera = document.getElementById("botao-virar-camera");
+  var botaoTirarFoto = document.getElementById("botao-tirar-foto");
+  var campoArquivo = document.getElementById("campo-arquivo-foto");
+  var statusRosto = document.getElementById("status-rosto");
+  var botaoSalvar = document.getElementById("botao-salvar-rosto");
+  var campoDescritor = document.getElementById("campo-descritor");
+  var campoFoto = document.getElementById("campo-foto");
+  var streamCamera = null;
+  var modoCameraAtual = "user";
+
+  function mostrarFoto(fonteDataUrl) {
+    videoRosto.hidden = true;
+    fotoRosto.src = fonteDataUrl;
+    fotoRosto.hidden = false;
+    placeholder.hidden = true;
+    campoFoto.value = fonteDataUrl;
+  }
+
+  // Centraliza a prévia (object-position) no meio do rosto detectado, em vez
+  // de um ponto fixo — assim a caixa 4:3 corta na mesma pessoa que o
+  // algoritmo encontrou, não num palpite que erra dependendo do enquadramento
+  // de cada foto. Sem rosto detectado, cai de volta no padrão do CSS
+  // (object-position definido em style.css, enviesado pro topo).
+  function centralizarPreviaNoRosto(elementoImagem, caixa) {
+    var largura = elementoImagem.width;
+    var altura = elementoImagem.height;
+    if (!largura || !altura) { fotoRosto.style.objectPosition = ""; return; }
+    var centroX = caixa.x + caixa.width / 2;
+    var centroY = caixa.y + caixa.height / 2;
+    var percentualX = Math.max(0, Math.min(100, (centroX / largura) * 100));
+    var percentualY = Math.max(0, Math.min(100, (centroY / altura) * 100));
+    fotoRosto.style.objectPosition = percentualX + "% " + percentualY + "%";
+  }
+
+  async function processarImagem(elementoImagem) {
+    statusRosto.textContent = "Procurando rosto na foto...";
+    botaoSalvar.disabled = true;
+    fotoRosto.style.objectPosition = "";
+    try {
+      var resultado = await extrairDescritorRosto(elementoImagem);
+      if (!resultado) {
+        statusRosto.textContent = "Nenhum rosto encontrado nessa foto. Tente de novo, com boa iluminação e o rosto centralizado.";
+        return;
+      }
+      centralizarPreviaNoRosto(elementoImagem, resultado.caixa);
+      campoDescritor.value = JSON.stringify(resultado.descritor);
+      statusRosto.textContent = "Rosto detectado. Confira o consentimento e salve.";
+      botaoSalvar.disabled = false;
+    } catch (erro) {
+      statusRosto.textContent = "Erro ao processar a foto: " + (erro.message || erro);
+    }
+  }
+
+  botaoLigarCamera.addEventListener("click", async function () {
+    botaoLigarCamera.disabled = true;
+    statusRosto.textContent = "Ligando câmera...";
+    try {
+      modoCameraAtual = "user";
+      streamCamera = await iniciarCameraRosto(videoRosto, modoCameraAtual);
+      videoRosto.hidden = false;
+      fotoRosto.hidden = true;
+      placeholder.hidden = true;
+      botaoTirarFoto.disabled = false;
+      botaoVirarCamera.hidden = false;
+      statusRosto.textContent = "Câmera pronta. Centralize o rosto e clique em \"Tirar foto\".";
+    } catch (erro) {
+      statusRosto.textContent = "Não foi possível acessar a câmera (" + (erro.message || erro) + "). Use \"Escolher arquivo\".";
+    } finally {
+      botaoLigarCamera.disabled = false;
+    }
+  });
+
+  botaoVirarCamera.addEventListener("click", async function () {
+    botaoVirarCamera.disabled = true;
+    try {
+      var resultado = await alternarCameraRosto(videoRosto, streamCamera, modoCameraAtual);
+      streamCamera = resultado.stream;
+      modoCameraAtual = resultado.modo;
+    } catch (erro) {
+      statusRosto.textContent = "Não tem outra câmera disponível nesse aparelho.";
+    } finally {
+      botaoVirarCamera.disabled = false;
+    }
+  });
+
+  botaoTirarFoto.addEventListener("click", async function () {
+    var canvas = capturarFotoDaCamera(videoRosto);
+    pararCameraRosto(streamCamera);
+    streamCamera = null;
+    botaoTirarFoto.disabled = true;
+    botaoVirarCamera.hidden = true;
+    mostrarFoto(canvas.toDataURL("image/jpeg", 0.85));
+    await processarImagem(canvas);
+  });
+
+  campoArquivo.addEventListener("change", async function () {
+    var arquivo = campoArquivo.files[0];
+    if (!arquivo) return;
+    if (streamCamera) { pararCameraRosto(streamCamera); streamCamera = null; botaoVirarCamera.hidden = true; }
+    var img = await carregarImagemDeArquivo(arquivo);
+    mostrarFoto(img.src);
+    await processarImagem(img);
+  });
+
+  window.addEventListener("beforeunload", function () {
+    if (streamCamera) pararCameraRosto(streamCamera);
+  });
+</script>
+{% endblock %}

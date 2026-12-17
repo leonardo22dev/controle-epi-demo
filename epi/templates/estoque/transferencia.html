@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block titulo %}Transferências de Estoque{% endblock %}
+{% block conteudo %}
+
+<div class="card">
+  <h2 style="margin-top:0;">Transferir entre plantas</h2>
+
+  {# Seletor de origem na própria tela: sem ele, a planta só podia ser
+     trocada voltando ao Estoque, e quem caísse aqui numa planta de onde não
+     pode enviar ficava sem saída. #}
+  {% if plantas_permitidas | length > 1 %}
+    <form method="get" class="form-grid" style="margin-bottom:12px;">
+      <div class="field">
+        <label for="planta">Planta de origem</label>
+        <select id="planta" name="planta" onchange="this.form.submit()">
+          {% for p in plantas_permitidas %}
+            <option value="{{ p }}" {% if p == planta_origem %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <noscript><button type="submit" class="btn btn-secondary">Trocar</button></noscript>
+    </form>
+  {% else %}
+    <p class="texto-suave">Origem: <strong>{{ planta_origem }}</strong></p>
+  {% endif %}
+
+  {% if not pode_enviar %}
+    <p class="texto-suave">
+      Seu usuário pode acompanhar as transferências de {{ planta_origem }}, mas não enviar
+      material a partir dela. Para enviar, peça ao administrador a permissão
+      <strong>TRANSFERÊNCIAS &rarr; editar</strong> nessa planta.
+    </p>
+  {% elif not epis %}
+    <p class="texto-suave">Nenhum EPI cadastrado em {{ planta_origem }} ainda.</p>
+  {% else %}
+    <form method="post" class="form-grid" data-confirmar="Confirma a transferência?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field" style="min-width:min(280px, 100%);">
+        <label for="epi_id">EPI (saldo atual em {{ planta_origem }})</label>
+        <select id="epi_id" name="epi_id" required>
+          {% for epi in epis %}
+            <option value="{{ epi['id'] }}">
+              {{ epi["nome"] }}{% if epi["tamanho"] %} - Tam {{ epi["tamanho"] }}{% endif %}{% if epi["ca"] %} - CA {{ epi["ca"] }}{% endif %}
+              (saldo: {{ epi["estoque"] }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="planta_destino">Planta de destino</label>
+        <select id="planta_destino" name="planta_destino" required>
+          {% for p in destinos_permitidos %}
+            <option value="{{ p }}">{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field" style="min-width:min(280px, 100%);">
+        <label for="epi_destino_id">EPI de destino</label>
+        <select id="epi_destino_id" name="epi_destino_id">
+          <option value="">Casar automaticamente (pelo código de barras) ou criar novo</option>
+        </select>
+      </div>
+      <div class="field" style="min-width:100px;">
+        <label for="quantidade">Quantidade</label>
+        <input type="number" id="quantidade" name="quantidade" value="1" min="1" step="1" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="height:38px;">Transferir</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Últimas transferências — {{ planta_origem }}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>EPI</th>
+          <th>Tamanho</th>
+          <th>De</th>
+          <th>Para</th>
+          <th>Qtd</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in historico %}
+        <tr>
+          <td>{{ t["data"] }}</td>
+          <td>{{ t["epi_nome"] }}</td>
+          <td>{{ t["tamanho"] or "" }}</td>
+          <td>{{ t["planta_origem"] }}</td>
+          <td>{{ t["planta_destino"] }}</td>
+          <td>{{ t["quantidade"] }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="texto-suave">Nenhuma transferência registrada envolvendo {{ planta_origem }} ainda.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block script_extra %}
+{% if destinos_permitidos and epis %}
+<script>
+  // Catálogo de EPIs de cada planta de destino — usado pra oferecer "jogar
+  // pra esse EPI que já existe lá" quando o cadastro não bate igual (mesmo
+  // EPI físico, código de barras diferente por planta) em vez de confiar
+  // cego no casamento automático por código de barras.
+  var episPorPlantaDestino = {{ epis_por_planta_destino | tojson }};
+  var seletorPlantaDestino = document.getElementById("planta_destino");
+  var seletorEpiDestino = document.getElementById("epi_destino_id");
+
+  function atualizarEpisDestino() {
+    var lista = episPorPlantaDestino[seletorPlantaDestino.value] || [];
+    seletorEpiDestino.innerHTML =
+      '<option value="">Casar automaticamente (pelo código de barras) ou criar novo</option>';
+    lista.forEach(function (epi) {
+      var rotulo = epi.nome;
+      if (epi.tamanho) rotulo += " - Tam " + epi.tamanho;
+      if (epi.ca) rotulo += " - CA " + epi.ca;
+      var opcao = document.createElement("option");
+      opcao.value = epi.id;
+      opcao.textContent = rotulo;
+      seletorEpiDestino.appendChild(opcao);
+    });
+  }
+
+  seletorPlantaDestino.addEventListener("change", atualizarEpisDestino);
+  atualizarEpisDestino();
+</script>
+{% endif %}
+{% endblock %}

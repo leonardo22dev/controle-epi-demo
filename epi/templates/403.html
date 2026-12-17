@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Sem permissão{% endblock %}
+{% block conteudo %}
+<div class="card" style="text-align:center;">
+  <h2>Sem permissão</h2>
+  <p>Seu usuário não tem permissão para acessar esta página ou executar esta ação.</p>
+  <a class="btn btn-primary" href="{{ url_for('core.index') }}">Voltar ao início</a>
+</div>
+{% endblock %}

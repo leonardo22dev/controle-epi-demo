@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block titulo %}Histórico{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <form method="get" class="form-grid">
+    <div class="field">
+      <label for="nome">Nome</label>
+      <input type="text" id="nome" name="nome" value="{{ filtros.nome }}">
+    </div>
+    <div class="field">
+      <label for="epi">EPI</label>
+      <input type="text" id="epi" name="epi" value="{{ filtros.epi }}">
+    </div>
+    <div class="field">
+      <label for="setor">Setor</label>
+      <input type="text" id="setor" name="setor" value="{{ filtros.setor }}">
+    </div>
+    <div class="field">
+      <label for="data">Data</label>
+      <input type="date" id="data" name="data" value="{{ filtros.data }}">
+    </div>
+    <div class="field">
+      <label for="planta">Planta</label>
+      <select id="planta" name="planta">
+        <option value="TODAS" {% if filtros.planta == "TODAS" %}selected{% endif %}>TODAS</option>
+        {% for p in plantas %}
+          <option value="{{ p }}" {% if p == filtros.planta %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field" style="justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary">Filtrar</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Data</th>
+          <th>Pessoa</th>
+          <th>Setor</th>
+          <th>EPI</th>
+          <th>CA</th>
+          <th>Qtd</th>
+          <th>Tamanho</th>
+          <th>Planta</th>
+          <th>Confirmação</th>
+          <th>Lançado por</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for lanc in lancamentos %}
+        <tr>
+          <td>{{ lanc["id"] }}</td>
+          <td>{{ lanc["data"] }}</td>
+          <td>{{ lanc["funcionario"] }}</td>
+          <td>{{ lanc["setor"] }}</td>
+          <td>{{ lanc["epi_nome"] }}</td>
+          <td>{{ lanc["ca"] }}</td>
+          <td>{{ lanc["qtd_entregue"] }}</td>
+          <td>{{ lanc["tamanho"] or "" }}</td>
+          <td>{{ lanc["planta"] }}</td>
+          <td>
+            {% if lanc["confirmado_por"] == "digital" %}
+              <span class="badge badge-ok">Digital</span>
+            {% elif lanc["confirmado_por"] == "senha" %}
+              <span class="badge badge-ok">PIN</span>
+            {% elif lanc["confirmado_por"] == "rosto" %}
+              <span class="badge badge-atencao">Rosto (antigo)</span>
+            {% else %}
+              <span class="texto-suave">&mdash;</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if lanc["lancado_por"] %}
+              {{ lanc["lancado_por"] }}<br>
+              <span class="texto-suave">{{ lanc["lancado_em"] | carimbo_enxuto(lanc["data"]) }}</span>
+            {% else %}
+              <span class="texto-suave">não registrado</span>
+            {% endif %}
+          </td>
+          <td class="acoes">
+            {% if current_user.tem_permissao("HISTÓRICO", "editar") %}
+              <a href="{{ url_for('historico.editar', id=lanc['id']) }}" class="btn btn-warning btn-sm">Editar</a>
+            {% endif %}
+            {% if current_user.tem_permissao("HISTÓRICO", "excluir") %}
+              <form method="post" action="{{ url_for('historico.excluir', id=lanc['id']) }}"
+                    data-confirmar="Excluir lançamento e devolver ao estoque?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-danger btn-sm" type="submit">Excluir</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="12" class="texto-suave">Nenhum lançamento encontrado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

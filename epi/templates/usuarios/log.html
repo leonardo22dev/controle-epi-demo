@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block titulo %}Log de auditoria{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <h2 style="margin-top:0;">Log de auditoria</h2>
+  <p class="texto-suave">Últimos 300 registros: login (OK/falho), criação/exclusão de usuário, redefinição de senha e alteração de permissões.</p>
+  <form method="get" class="form-grid">
+    <div class="field">
+      <label for="acao">Ação</label>
+      <select id="acao" name="acao">
+        <option value="">Todas</option>
+        {% for a in acoes_existentes %}
+          <option value="{{ a }}" {% if a == filtro_acao %}selected{% endif %}>{{ a }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="login">Login</label>
+      <input type="text" id="login" name="login" value="{{ filtro_login }}">
+    </div>
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Data/hora</th>
+          <th>Login</th>
+          <th>Ação</th>
+          <th>Detalhe</th>
+          <th>IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in registros %}
+        <tr>
+          <td>{{ r["data_hora"] }}</td>
+          <td>{{ r["login"] or "-" }}</td>
+          <td>{{ r["acao"] }}</td>
+          <td>{{ r["detalhe"] or "-" }}</td>
+          <td>{{ r["ip"] or "-" }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="texto-suave">Nenhum registro encontrado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

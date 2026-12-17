@@ -1,0 +1,11 @@
+/venv/
+.env
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+/backups/
+/logs/
+/fichas/
+ponte_biometria/sdk_extraido/

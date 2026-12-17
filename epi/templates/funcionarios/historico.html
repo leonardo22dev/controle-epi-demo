@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block titulo %}Histórico de {{ funcionario["nome"] }}{% endblock %}
+
+{% macro tabela_entregas(entregas) %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>EPI</th>
+          <th>CA</th>
+          <th>Tamanho</th>
+          <th>Qtd</th>
+          <th>Planta</th>
+          <th>Confirmação</th>
+          <th>Lançado por</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in entregas %}
+        <tr>
+          <td>{{ e["data"] or "-" }}</td>
+          <td>{{ e["epi_nome"] }}</td>
+          <td>{{ e["ca"] or "-" }}</td>
+          <td>{{ e["tamanho"] or "-" }}</td>
+          <td>{{ e["qtd_entregue"] }}</td>
+          <td>{{ e["planta"] or "-" }}</td>
+          <td>
+            {% if e["confirmado_por"] == "digital" %}
+              <span class="badge badge-ok">Digital</span>
+            {% elif e["confirmado_por"] == "senha" %}
+              <span class="badge badge-ok">PIN</span>
+            {% elif e["confirmado_por"] == "rosto" %}
+              <span class="badge badge-atencao">Rosto (antigo)</span>
+            {% else %}
+              <span class="texto-suave">&mdash;</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if e["lancado_por"] %}
+              {{ e["lancado_por"] }}<br>
+              <span class="texto-suave">{{ e["lancado_em"] | carimbo_enxuto(e["data"]) }}</span>
+            {% else %}
+              <span class="texto-suave">não registrado</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+{% block conteudo %}
+
+<div class="card">
+  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+    <h2 style="margin:0;">{{ funcionario["nome"] }}</h2>
+    {% if funcionario["ativo"] %}
+      <span class="badge badge-ok">Ativo</span>
+    {% else %}
+      <span class="badge badge-urgente">Desligado em {{ funcionario["data_desligamento"] or "-" }}</span>
+    {% endif %}
+    <span style="flex:1;"></span>
+    <a class="btn btn-secondary btn-sm"
+       href="{{ url_for('funcionarios.historico_exportar', funcionario_id=funcionario['id']) }}">Exportar Excel</a>
+    {% if funcionario["ativo"] %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('funcionarios.index') }}">Voltar</a>
+    {% else %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('funcionarios.desligados') }}">Voltar</a>
+    {% endif %}
+  </div>
+  <p class="texto-suave" style="margin:6px 0 0;">
+    {{ funcionario["funcao"] or "Sem função" }} &middot; {{ funcionario["setor"] or "Sem setor" }}
+  </p>
+</div>
+
+<div class="linha-kpis">
+  <div class="kpi">
+    <div class="kpi-rotulo">Itens retirados</div>
+    <div class="kpi-valor">{{ resumo["itens"] }}</div>
+    <div class="kpi-nota">em {{ resumo["lancamentos"] }} lançamento{{ "s" if resumo["lancamentos"] != 1 }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-rotulo">Última retirada</div>
+    <div class="kpi-valor">{{ resumo["ultima"] or "-" }}</div>
+    <div class="kpi-nota">{{ "nenhuma entrega registrada" if not resumo["ultima"] else "data do último lançamento" }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-rotulo">Passagens pela empresa</div>
+    <div class="kpi-valor">{{ grupos | length }}</div>
+    <div class="kpi-nota">admissões registradas</div>
+  </div>
+</div>
+
+{% if sem_planta_visivel %}
+<div class="card">
+  <p class="texto-suave" style="margin:0;">
+    Você não tem permissão de ver o histórico de lançamentos de nenhuma planta,
+    então a lista abaixo aparece vazia — isso não significa que a pessoa não
+    retirou EPI. Peça acesso ao módulo Histórico.
+  </p>
+</div>
+{% endif %}
+
+{% for grupo in grupos %}
+<div class="card">
+  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+    <h3 style="margin:0;">
+      {{ grupo["vinculo"]["data_admissao"] or "?" }}
+      &rarr;
+      {{ grupo["vinculo"]["data_desligamento"] or "hoje" }}
+    </h3>
+    {% if grupo["vinculo"]["duracao"] %}
+      <span class="texto-suave">({{ grupo["vinculo"]["duracao"] }})</span>
+    {% endif %}
+    <span style="flex:1;"></span>
+    {% if current_user.tem_permissao("FICHAS EPI", "editar") and grupo["entregas"] %}
+    <form method="post" action="{{ url_for('fichas.individual') }}" style="margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="funcionario" value="{{ funcionario['nome'] }}">
+      <input type="hidden" name="data_ini" value="{{ grupo['vinculo']['admissao_iso'] }}">
+      <input type="hidden" name="data_fim" value="{{ grupo['vinculo']['desligamento_iso'] }}">
+      <input type="hidden" name="planta" value="TODAS (GERAL)">
+      <button type="submit" class="btn btn-primary btn-sm">Gerar ficha deste período</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if grupo["entregas"] %}
+    {{ tabela_entregas(grupo["entregas"]) }}
+  {% else %}
+    <p class="texto-suave" style="margin:10px 0 0;">Nenhum EPI retirado neste período.</p>
+  {% endif %}
+</div>
+{% else %}
+<div class="card">
+  <p class="texto-suave" style="margin:0;">
+    Essa pessoa não tem passagens registradas (cadastro anterior ao controle de
+    vínculos). As entregas dela aparecem abaixo, sem separação por período.
+  </p>
+</div>
+{% endfor %}
+
+{% if avulsas %}
+<div class="card">
+  <h3 style="margin-top:0;">Entregas fora dos períodos registrados</h3>
+  <p class="texto-suave" style="margin:0 0 10px;">
+    Lançamentos cuja data não cai em nenhuma passagem registrada — entrega
+    anterior à admissão mais antiga que consta no sistema, ou data em formato
+    inesperado. Ficam aqui em vez de sumir da tela.
+  </p>
+  {{ tabela_entregas(avulsas) }}
+</div>
+{% endif %}
+
+{% if not entregas and not sem_planta_visivel %}
+<div class="card">
+  <p class="texto-suave" style="margin:0;">Essa pessoa nunca retirou EPI no sistema.</p>
+</div>
+{% endif %}
+
+{% endblock %}
